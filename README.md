@@ -14,7 +14,7 @@ _Evidence-based site screening and campaign shortlisting for outdoor advertising
 
 ![Shortlist workspace comparing candidate exposure, uncertainty, eligibility, and the selected-location evidence panel](docs/images/dashboard-shortlist.png)
 
-## In 30 seconds
+## Overview
 
 Media planners need to prioritize candidate advertising locations before they have complete screen, inventory, and price data. This project turns public pedestrian counts and location context into a transparent first-pass decision workflow.
 
@@ -24,22 +24,19 @@ Media planners need to prioritize candidate advertising locations before they ha
 4. Compare saved candidates for a campaign objective.
 5. Produce an evidence-filtered shortlist for field validation.
 
-The result is a static interactive dashboard backed by a reproducible Python pipeline. It supports screening and relative ranking; it does not claim to predict campaign ROI.
+The result is a static interactive dashboard backed by a reproducible Python pipeline. It supports screening and relative ranking and does not predict campaign ROI.
 
-**Portfolio highlights:** geospatial feature engineering · robust regression · leave-one-location-out validation · uncertainty communication · deterministic agent tools · product-oriented dashboard
-
-- [Product brief](docs/product_brief.md)
-- [Architecture](docs/architecture.md)
+- [Architecture and bounded agent](docs/architecture.md)
 - [Methodology](docs/methodology.md)
-- [Model card](docs/model_card.md)
+- [Model card and field-validation gaps](docs/model_card.md)
 - [Results and failure cases](docs/results_summary.md)
-- [Simulated usability test](docs/usability_test.md)
+- [Self-review of agent boundary cases](docs/self_review.md)
 
 When GitHub Pages is enabled, the repository root opens the live dashboard automatically through `index.html`.
 
-## Business value
+## Questions it answers
 
-The tool helps a commercial analyst answer three early-stage questions:
+The tool is meant for the first round of site screening:
 
 - Which candidate locations deserve field validation first?
 - What evidence supports or weakens each estimate?
@@ -59,9 +56,9 @@ The model is trained on 65 weeks of Amsterdam Crowdmonitor history and 25 usable
 | Median held-out percentage error | 33.2% |
 | LOOCV rank correlation | 0.874 |
 
-The model is useful for relative screening and ranking, but it is not precise enough to replace fieldwork. Large local errors remain visible instead of being hidden behind one confidence score. The [results summary](docs/results_summary.md) documents model comparisons, rejected features, and the largest failure cases.
+The model is useful for relative screening and ranking but is not precise enough to replace fieldwork. The [results summary](docs/results_summary.md) documents model comparisons, rejected features, and the largest failure cases.
 
-## Product capabilities
+## What the dashboard does
 
 - Estimate typical weekly passers for a map-selected location
 - Show an approximate 80% prediction interval
@@ -109,7 +106,7 @@ make verify
 
 This compiles the Python source and runs unit tests for statistical helpers, geometry, coordinate boundaries, model artifacts, output schemas, prediction intervals, browser/Python prediction parity, shortlist-rule parity, and published-dashboard contracts. GitHub Actions runs the same command on every push and pull request.
 
-## Use the deterministic agent interface
+## Use the agent interface
 
 ```bash
 python3 src/agent_cli.py --json "Estimate 52.3731 4.8922"
@@ -152,7 +149,7 @@ tests/               Core logic and repository-contract tests
 
 `app/dashboard_agent.html` and `src/generate_dashboard.py` are the current V2 product. `dashboard.html` and `generate_dashboard_assistant_v1.py` retain the earlier V1 product iteration.
 
-## Model and product boundaries
+## Limits
 
 - Training data is small and historical: 25 anchors from 2023-01-02 to 2024-03-25.
 - POI and accessibility variables are proxies for pedestrian movement.
@@ -160,7 +157,7 @@ tests/               Core logic and repository-contract tests
 - Estimates are for Amsterdam and should not be transferred to another city without recalibration.
 - Predictions describe association and screening value, not causal campaign lift.
 
-This is an early-stage location decision tool, not a final media-buying or campaign-ROI system. The [decision-gap note](docs/limitations.md) explains what should be checked during field validation.
+The tool is for early-stage screening. The [model card](docs/model_card.md#decision-gaps-and-field-validation) lists what to check during field validation before any media-buying decision.
 
 ## Data sources
 
