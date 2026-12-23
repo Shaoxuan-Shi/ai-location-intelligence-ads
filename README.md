@@ -121,8 +121,8 @@ The CLI returns a structured `unsupported_decision` instead of a prediction for 
 
 ```bash
 export ANTHROPIC_API_KEY=...   # kept in your shell, never in the repository
-python3 src/agent_cli.py "Why was roadwork filtering not used in production?"
-python3 src/agent_cli.py --doc-mode rag "What are the model's largest failure cases?"
+python3 src/agent_cli.py "Which robustness checks were run?"
+python3 src/agent_cli.py --doc-mode rag "What is the model card's intended use?"
 ```
 
 Questions that no deterministic tool handles are answered from the documentation by Claude Haiku, with section citations. `--doc-mode full` (default) places all documentation in the prompt; `rag` retrieves the top three sections with BM25 first. Every number in an answer must appear in a cited section or the answer is withheld. Location estimates, shortlists, and model metrics never come from the language model. Without a key, the CLI behaves as before and points to the relevant documents.

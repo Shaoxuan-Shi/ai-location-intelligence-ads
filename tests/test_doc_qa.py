@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -49,6 +50,17 @@ class SectionAndRetrievalTests(unittest.TestCase):
                 for label in item.get("docs", {}).get("sections", []):
                     self.assertIn(label, labels, f"{item['id']}: {label}")
 
+    def test_no_evaluation_question_appears_in_the_answer_corpus(self) -> None:
+        # The answerer must not see the test questions: a copy in the docs can steer retrieval.
+        normalise = lambda text: re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
+        corpus = [normalise(section.text) for section in doc_qa.load_sections()]
+        for name in ["assistant_eval.json", "assistant_eval_holdout.json"]:
+            fixture = json.loads((ROOT / "tests" / "fixtures" / name).read_text(encoding="utf-8"))
+            for item in fixture["questions"]:
+                if item["group"] == "B":
+                    question = normalise(item["question"])
+                    self.assertFalse(any(question in text for text in corpus), item["id"])
+
     def test_bm25_finds_the_roadwork_experiment(self) -> None:
         top = [section.label for section, _ in doc_qa.index().search("Why was roadwork filtering not used in production?")]
         self.assertEqual(top[0], "results_summary.md › Target and Robustness Experiment")
@@ -70,6 +82,28 @@ class AnswerQuestionTests(unittest.TestCase):
         self.assertEqual(result["status"], "no_answer")
         self.assertEqual(result["reason"], "ungrounded")
         self.assertEqual(result["grounding"]["unsupported_numbers"], ["0.412"])
+
+    def test_withheld_answer_records_which_numbers_failed(self) -> None:
+        reply = {**GROUNDED, "answer": "Huber-Ridge reaches RMSE log 0.412."}
+        result = doc_qa.answer_question("Why Huber-Ridge?", mode="full", llm=FakeLLM(reply))
+        self.assertEqual(result["unsupported_numbers"], ["0.412"])
+        self.assertNotIn("0.412", result["detail"])
+        self.assertEqual(result["draft_citations"], GROUNDED["citations"])
+
+    def test_reply_that_is_not_json_is_retried_once(self) -> None:
+        class FlakyLLM(FakeLLM):
+            def __call__(self, system: str, content: list[dict]) -> str:
+                self.calls.append((system, content))
+                return "Sorry, here is the answer in prose." if len(self.calls) == 1 else self.reply
+
+        flaky = FlakyLLM(GROUNDED)
+        result = doc_qa.answer_question("Why Huber-Ridge?", mode="full", llm=flaky)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(len(flaky.calls), 2)
+
+    def test_two_bad_replies_give_up_without_an_answer(self) -> None:
+        result = doc_qa.answer_question("Why Huber-Ridge?", mode="full", llm=FakeLLM("no json here"))
+        self.assertEqual(result["reason"], "api_error")
 
     def test_invented_citation_labels_are_dropped(self) -> None:
         reply = {**GROUNDED, "citations": ["made_up.md › Secret"]}
@@ -103,6 +137,13 @@ class CliIntegrationTests(unittest.TestCase):
         result = run_agent_cli("Why is Huber-Ridge used instead of ordinary Ridge?", llm=FakeLLM(GROUNDED))
         self.assertEqual(result["kind"], "doc_answer")
         self.assertNotIn("candidate", result)
+
+    def test_withheld_draft_never_reaches_cli_output(self) -> None:
+        reply = {**GROUNDED, "answer": "Huber-Ridge reaches RMSE log 0.412."}
+        result = run_agent_cli("Why is Huber-Ridge used instead of ordinary Ridge?", llm=FakeLLM(reply))
+        self.assertEqual(result["kind"], "out_of_scope")
+        self.assertNotIn("draft", result["doc_qa"])
+        self.assertNotIn("0.412", json.dumps(result))
 
     def test_tool_requests_never_call_the_model(self) -> None:
         for query in ["Estimate 52.3731 4.8922", "Build a strict tourism top 3 shortlist", "What is the model's overall error?"]:

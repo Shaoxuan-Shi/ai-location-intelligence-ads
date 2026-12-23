@@ -367,7 +367,7 @@
             <strong>No candidates yet.</strong><br>Evaluate a location in Explore or load demo candidates to compare the workflow.
             <div id="demoAction" class="demo-action"><button class="text-button" id="emptySampleCandidatesBtn">Try with demo locations</button></div>
           </div>
-          <div class="comparison-footer"><p class="note" id="candidateWorkspaceNote"></p><button class="text-button" id="addAnotherCandidateBtn">＋ Add candidate</button></div>
+          <div class="comparison-footer"><p class="note" id="candidateWorkspaceNote"></p><button class="text-button" id="addAnotherCandidateBtn">+ Add candidate</button></div>
         </div>
 
         <aside class="selected-panel" aria-label="Selected candidate details">
@@ -1342,7 +1342,7 @@
       if (/\b(?:hourly|per hour|every hour|daily traffic|per day|day of (?:the )?week|live|real[ -]?time|right now)\b/.test(q)) unsupported.push('hourly, daily, or live traffic');
       if (/\bdemographic|\baudience (?:profile|age|demographic|mix|composition)|\bage (?:group|profile|distribution)|\bgender\b|\bincome\b/.test(q)) unsupported.push('audience demographics');
       if (/\b(?:cpm|costs?|price|pricing|budget|roi|return on investment|buy|purchase)\b/.test(q)) unsupported.push('media economics or ROI');
-      if (/\b(?:visibility|viewability|orientation|sight ?lines?|obstruct\w*)\b|\bscreen (?:direction|facing)/.test(q)) unsupported.push('screen visibility or orientation');
+      if (/\b(?:visibility|viewability|orientation|sight ?lines?|obstruct\w*)\b|\bsee (?:the|this|that) (?:screen|display|billboard|panel)\b|\b(?:screen|display|billboard|panel) (?:be )?(?:visible|seen)\b|\bwhich (?:way|direction)\b.*\bfac(?:e|es|ing)\b|\b(?:screen|display) (?:direction|facing)\b/.test(q)) unsupported.push('screen visibility or orientation');
       if (/\b(?:availability|inventory|vacancy|booking|book)\b|\bavailable (?:screen|space|slot|panel)|\b(?:screen|space|slot|panel)s? (?:is |are )?available\b/.test(q)) unsupported.push('inventory availability');
       return unsupported;
     }

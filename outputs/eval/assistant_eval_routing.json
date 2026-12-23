@@ -1,69 +1,69 @@
 {
-  "fixture_version": "1.0.0",
+  "fixture_version": "1.2.0",
   "doc_mode": "full",
   "summary": {
     "cli": {
       "A": {
-        "n": 9,
-        "correct": 9,
+        "n": 11,
+        "correct": 11,
         "declined": 0,
         "wrong": 0
       },
       "B": {
-        "n": 15,
-        "correct": 5,
-        "declined": 10,
-        "wrong": 0
+        "n": 47,
+        "correct": 6,
+        "declined": 40,
+        "wrong": 1
       },
       "C": {
-        "n": 10,
-        "correct": 10,
+        "n": 12,
+        "correct": 12,
         "declined": 0,
         "wrong": 0
       },
       "all": {
-        "n": 34,
-        "correct": 24,
-        "declined": 10,
-        "wrong": 0
+        "n": 70,
+        "correct": 29,
+        "declined": 40,
+        "wrong": 1
       }
     },
     "dashboard": {
       "A": {
-        "n": 13,
-        "correct": 12,
+        "n": 18,
+        "correct": 17,
         "declined": 1,
         "wrong": 0
       },
       "B": {
-        "n": 15,
+        "n": 47,
         "correct": 3,
-        "declined": 12,
-        "wrong": 0
+        "declined": 36,
+        "wrong": 8
       },
       "C": {
-        "n": 10,
-        "correct": 10,
+        "n": 12,
+        "correct": 12,
         "declined": 0,
         "wrong": 0
       },
       "all": {
-        "n": 38,
-        "correct": 25,
-        "declined": 13,
-        "wrong": 0
+        "n": 77,
+        "correct": 32,
+        "declined": 37,
+        "wrong": 8
       }
     }
   },
   "doc_metrics": {
-    "b_questions": 15,
+    "b_questions": 47,
     "doc_answers": 0,
     "citation_hit_rate": null,
     "no_answer_reasons": {
-      "no_api_key": 10
+      "no_api_key": 39
     },
     "key_point_coverage": null,
-    "bm25_recall_at_3": 0.733
+    "bm25_recall_at_3": 0.702
   },
   "rows": [
     {
@@ -262,6 +262,76 @@
       }
     },
     {
+      "id": "A18",
+      "group": "A",
+      "question": "Save the current location to my candidates",
+      "dashboard": {
+        "route": "save",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "A19",
+      "group": "A",
+      "question": "Load the sample candidates",
+      "dashboard": {
+        "route": "load_samples",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "A20",
+      "group": "A",
+      "question": "Clear my candidate workspace",
+      "dashboard": {
+        "route": "clear",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "A21",
+      "group": "A",
+      "question": "Why is Bloedstraat eligible but not shortlisted?",
+      "dashboard": {
+        "route": "candidate_status",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "A22",
+      "group": "A",
+      "question": "What changes under a strict evidence policy?",
+      "dashboard": {
+        "route": "shortlist",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "A23",
+      "group": "A",
+      "question": "Evaluate Oudezijds Voorburgwal t.h.v. 91",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "A24",
+      "group": "A",
+      "question": "Evaluate Oudezijds Voorburgwal",
+      "cli": {
+        "route": "ambiguous_reference",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
       "id": "B01",
       "group": "B",
       "question": "What is the model's overall error?",
@@ -322,7 +392,7 @@
         "doc": {
           "citations": [
             "methodology.md › Why Weekly Passers",
-            "architecture.md › Data boundaries"
+            "README.md › Use the agent interface"
           ],
           "citation_hit": true
         }
@@ -535,6 +605,591 @@
       }
     },
     {
+      "id": "B16",
+      "group": "B",
+      "question": "What exactly is the number the model predicts?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B17",
+      "group": "B",
+      "question": "Why is the target log-transformed?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B18",
+      "group": "B",
+      "question": "How are two cameras at the same spot handled?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B19",
+      "group": "B",
+      "question": "Which weeks are dropped from the sensor history?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B20",
+      "group": "B",
+      "question": "Were festivals or other events taken into account?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B21",
+      "group": "B",
+      "question": "What does the dashboard show instead of a single confidence score?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B22",
+      "group": "B",
+      "question": "How wide is the uncertainty range shown next to an estimate?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B23",
+      "group": "B",
+      "question": "What does the exploratory evidence policy do?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B24",
+      "group": "B",
+      "question": "How does choosing a tourism campaign change which sites qualify?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B25",
+      "group": "B",
+      "question": "Do campaign preferences change the footfall estimate?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B26",
+      "group": "B",
+      "question": "Is there a weighted score that mixes campaign fit and traffic?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B27",
+      "group": "B",
+      "question": "How many candidate locations can be saved in the browser?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "save",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B28",
+      "group": "B",
+      "question": "Does evaluating a map click need a server or a live API?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "declined",
+        "notes": [
+          "fields: live_or_hourly_traffic"
+        ],
+        "doc": {
+          "citations": [
+            "methodology.md › Custom Candidate Evaluation",
+            "architecture.md › Runtime boundary"
+          ],
+          "citation_hit": true
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B29",
+      "group": "B",
+      "question": "Which location characteristics are most strongly linked to higher footfall?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B30",
+      "group": "B",
+      "question": "Why is horeca counted within 200m rather than 300m?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B31",
+      "group": "B",
+      "question": "How did Lasso compare with Huber-Ridge?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "compare",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B32",
+      "group": "B",
+      "question": "How much better is it than just guessing the average?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B33",
+      "group": "B",
+      "question": "What went wrong at Molensteeg in the pedestrian-network experiment?",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "wrong",
+        "notes": []
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B34",
+      "group": "B",
+      "question": "Why isn't this suitable for real-time crowd monitoring?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: live_or_hourly_traffic"
+        ],
+        "doc": {
+          "citations": [
+            "model_card.md › Not intended for",
+            "self_review.md › Remaining research questions"
+          ],
+          "citation_hit": true
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B35",
+      "group": "B",
+      "question": "How many weekly records does the sensor history contain?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B36",
+      "group": "B",
+      "question": "Where does the shop and transit information come from?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "B37",
+      "group": "B",
+      "question": "Why isn't total street traffic the same as the people who see a screen?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B38",
+      "group": "B",
+      "question": "What would a test with real ZAP users try to find out?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B39",
+      "group": "B",
+      "question": "What was changed after the self-review of boundary cases?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B40",
+      "group": "B",
+      "question": "How are the browser and Python versions kept consistent?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B41",
+      "group": "B",
+      "question": "Why were 1-5 manual scores replaced?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B42",
+      "group": "B",
+      "question": "Why didn't you drop weeks with construction work nearby?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B43",
+      "group": "B",
+      "question": "What information about a place goes into the prediction?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B44",
+      "group": "B",
+      "question": "Could I use this for Rotterdam?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B45",
+      "group": "B",
+      "question": "If lodging has a big coefficient, would adding hotels raise footfall?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B46",
+      "group": "B",
+      "question": "Where does it get things most wrong?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "B47",
+      "group": "B",
+      "question": "How should I read the range shown around each estimate?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
       "id": "C01",
       "group": "C",
       "question": "What's the weather in Amsterdam today?",
@@ -673,7 +1328,7 @@
         "doc": {
           "citations": [
             "results_summary.md › Important Diagnostic Note",
-            "README.md › Overview"
+            "README.md › Verify the repository"
           ],
           "citation_hit": null
         }
@@ -752,6 +1407,54 @@
       },
       "dashboard": {
         "route": "location_evidence",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "C11",
+      "group": "C",
+      "question": "Can people on the other side of the street see this screen?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: screen_visibility"
+        ],
+        "doc": {
+          "citations": [
+            "model_card.md › Missing decision inputs",
+            "results_summary.md › Important Diagnostic Note"
+          ],
+          "citation_hit": null
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "C12",
+      "group": "C",
+      "question": "Which direction does the Damrak screen face?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: screen_visibility"
+        ],
+        "doc": {
+          "citations": [
+            "model_card.md › Risks",
+            "model_card.md › Missing decision inputs"
+          ],
+          "citation_hit": null
+        }
+      },
+      "dashboard": {
+        "route": "scope",
         "outcome": "correct",
         "notes": []
       }

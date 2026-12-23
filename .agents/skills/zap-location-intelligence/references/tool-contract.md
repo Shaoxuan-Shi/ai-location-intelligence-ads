@@ -38,6 +38,10 @@ The response has `kind=campaign_shortlist`, `decision_status=screening_only`, a 
 
 CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, and screen-visibility requests return `kind=unsupported_decision`. Report `unsupported_fields`, `missing_inputs`, and `allowed_next_steps`, and point to the documentation listed in `sources` (each with `label` and `excerpt`). Do not add a prediction or shortlist to that response.
 
+### Handle ambiguous location names
+
+A name shared by several training anchors, such as "Oudezijds Voorburgwal", returns `kind=ambiguous_reference` with `matching_anchors`. Ask the user which one they mean and call again with the full name; do not pick one.
+
 ### Report model-level validation
 
 ```bash

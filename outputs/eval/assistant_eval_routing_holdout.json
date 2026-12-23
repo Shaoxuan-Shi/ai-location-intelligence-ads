@@ -1,5 +1,5 @@
 {
-  "fixture_version": "1.0.0",
+  "fixture_version": "1.1.0",
   "doc_mode": "full",
   "summary": {
     "cli": {
@@ -10,10 +10,10 @@
         "wrong": 0
       },
       "B": {
-        "n": 4,
+        "n": 23,
         "correct": 1,
-        "declined": 3,
-        "wrong": 0
+        "declined": 20,
+        "wrong": 2
       },
       "C": {
         "n": 5,
@@ -22,10 +22,10 @@
         "wrong": 1
       },
       "all": {
-        "n": 13,
+        "n": 32,
         "correct": 9,
-        "declined": 3,
-        "wrong": 1
+        "declined": 20,
+        "wrong": 3
       }
     },
     "dashboard": {
@@ -36,10 +36,10 @@
         "wrong": 2
       },
       "B": {
-        "n": 4,
+        "n": 23,
         "correct": 1,
-        "declined": 3,
-        "wrong": 0
+        "declined": 16,
+        "wrong": 6
       },
       "C": {
         "n": 5,
@@ -48,22 +48,22 @@
         "wrong": 0
       },
       "all": {
-        "n": 14,
+        "n": 33,
         "correct": 8,
-        "declined": 4,
-        "wrong": 2
+        "declined": 17,
+        "wrong": 8
       }
     }
   },
   "doc_metrics": {
-    "b_questions": 4,
+    "b_questions": 23,
     "doc_answers": 0,
     "citation_hit_rate": null,
     "no_answer_reasons": {
-      "no_api_key": 2
+      "no_api_key": 19
     },
     "key_point_coverage": null,
-    "bm25_recall_at_3": 0.5
+    "bm25_recall_at_3": 0.478
   },
   "rows": [
     {
@@ -208,6 +208,342 @@
       "id": "H-B04",
       "group": "B",
       "question": "What is the main limitation of the model?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B05",
+      "group": "B",
+      "question": "What questions can this chat box answer?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B06",
+      "group": "B",
+      "question": "Can you briefly explain how the estimate is calculated?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B07",
+      "group": "B",
+      "question": "What do you think are the strengths of this estimation approach?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B08",
+      "group": "B",
+      "question": "What do you think are the weaknesses of this estimation approach?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B09",
+      "group": "B",
+      "question": "If the estimates for most locations are of limited accuracy and still need on-site counts, is this tool still useful?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B10",
+      "group": "B",
+      "question": "What data do you use, where was it downloaded from, and what time period does it cover?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B11",
+      "group": "B",
+      "question": "What can I do with this chat box, and what do you think is its most useful feature?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B12",
+      "group": "B",
+      "question": "How was the data cleaned and prepared?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B13",
+      "group": "B",
+      "question": "What do the Retail, Horeca, Transit and Tourism scores in the Explore panel tell me? Are they estimated or based on actual data?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B14",
+      "group": "B",
+      "question": "What does the similar-anchor validation error measure?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B15",
+      "group": "B",
+      "question": "What is the training range check for?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B16",
+      "group": "B",
+      "question": "What happens when I set a different primary objective, and why is there a choice of objective?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B17",
+      "group": "B",
+      "question": "What is the evidence policy, and what effect do the different evidence policies have?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B18",
+      "group": "B",
+      "question": "Why is the estimate weekly rather than daily?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B19",
+      "group": "B",
+      "question": "What should I do before actually committing to a screen on the shortlist?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "wrong",
+        "notes": []
+      },
+      "dashboard": {
+        "route": "shortlist",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B20",
+      "group": "B",
+      "question": "What is Huber-Ridge's average absolute error in passers?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B21",
+      "group": "B",
+      "question": "Is the dashboard tested automatically?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B22",
+      "group": "B",
+      "question": "Why does the shortlist use historical anchors instead of real ZAP screens?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "wrong",
+        "notes": []
+      },
+      "dashboard": {
+        "route": "shortlist",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B23",
+      "group": "B",
+      "question": "How big is the raw data download?",
       "cli": {
         "route": "out_of_scope",
         "outcome": "declined",

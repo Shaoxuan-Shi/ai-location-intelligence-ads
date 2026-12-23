@@ -46,7 +46,7 @@ EXCLUDED_H2 = {"Assistant Evaluation"}
 DEFAULT_MODEL = "claude-haiku-5-5"
 API_URL = "https://api.anthropic.com/v1/messages"
 RAG_TOP_K = 3
-MAX_ANSWER_TOKENS = 1024
+MAX_ANSWER_TOKENS = 2048
 RETRY_STATUSES = {429, 500, 502, 503, 504, 529}
 
 STOPWORDS = set(
@@ -64,9 +64,9 @@ Rules:
 3. Cite the sections you used by their exact label.
 4. If the sections do not answer the question, set "answerable" to false and leave "answer" empty.
 5. Never estimate traffic, prices, ROI or other values yourself.
-6. Write in English, at most 120 words, plain sentences.
+6. Write in English, at most 120 words, plain sentences. For a broad question, summarise the main points and leave out detail rather than going over the limit.
 
-Return only a JSON object: {"answerable": true or false, "answer": "...", "citations": ["label", ...]}"""
+Return only a JSON object, with no text before or after it: {"answerable": true or false, "answer": "...", "citations": ["label", ...]}"""
 
 
 @dataclass(frozen=True)
@@ -283,10 +283,14 @@ def answer_question(question: str, mode: str = "full", llm: LLM | None = None) -
     if mode == "full":
         content[0]["cache_control"] = {"type": "ephemeral"}
     content.append({"type": "text", "text": f"Question: {question}"})
-    try:
-        reply = parse_reply(llm(SYSTEM_PROMPT, content))
-    except DocQAError as error:
-        return {"status": "no_answer", "reason": "api_error", "detail": str(error), **base}
+    reply = None
+    for attempt in range(2):  # one retry when the reply is cut off or is not a JSON object
+        try:
+            reply = parse_reply(llm(SYSTEM_PROMPT, content))
+            break
+        except DocQAError as error:
+            if attempt == 1:
+                return {"status": "no_answer", "reason": "api_error", "detail": str(error), **base}
 
     by_label = {section.label: section for section in sections}
     cited = [by_label[label] for label in dict.fromkeys(reply["citations"]) if label in by_label]
@@ -294,7 +298,18 @@ def answer_question(question: str, mode: str = "full", llm: LLM | None = None) -
         return {"status": "no_answer", "reason": "not_in_docs", **base}
     grounding = grounding_check(reply["answer"], cited)
     if not cited or not grounding["passed"]:
-        return {"status": "no_answer", "reason": "ungrounded", "grounding": grounding, "draft": reply["answer"], **base}
+        # The failing numbers stay out of detail: detail reaches agents, and these numbers are unsupported.
+        detail = "no valid citation" if not cited else "the draft used numbers not found in its cited sections"
+        return {
+            "status": "no_answer",
+            "reason": "ungrounded",
+            "detail": detail,
+            "grounding": grounding,
+            "draft": reply["answer"],
+            "draft_citations": [s.label for s in cited],
+            "unsupported_numbers": grounding["unsupported_numbers"],
+            **base,
+        }
     return {
         "status": "answered",
         "mode": mode,

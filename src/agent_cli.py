@@ -13,23 +13,26 @@ from shortlist import build_shortlist, evidence_reasons, normalize_brief, parse_
 
 
 UNSUPPORTED_PATTERNS = {
-    "media_buying_decision": r"\b(?:buy|purchase|approve|book)\b|直接购买|购买|批准|下单|投放",
-    "price_or_cpm": r"\b(?:cpm|price|pricing|costs?)\b|价格|成本|千次展示",
-    "campaign_roi": r"\b(?:roi|return on investment|conversion|campaign lift)\b|投资回报|回报率|转化|广告效果",
+    "media_buying_decision": r"\b(?:buy|purchase|approve|book)\b",
+    "price_or_cpm": r"\b(?:cpm|price|pricing|costs?)\b",
+    "campaign_roi": r"\b(?:roi|return on investment|conversion|campaign lift)\b",
     "inventory_availability": (
         r"\b(?:inventory|availability|vacancy)\b"
         r"|\bavailable (?:screen|space|slot|panel)|\b(?:screen|space|slot|panel)s? (?:is |are )?available\b"
-        r"|库存|可售|档期|空位"
     ),
     "live_or_hourly_traffic": (
         r"\b(?:live|right now|real[ -]?time|hourly|per hour|every hour|daily traffic|per day|traffic now)\b"
-        r"|实时|现在人流|当前人流|小时级|每小时"
     ),
     "audience_demographics": (
         r"\bdemographic|\baudience (?:profile|age|demographic|mix|composition)|\bage (?:group|profile|distribution)\b"
-        r"|\bgender\b|\bincome\b|人口属性|人群画像|受众画像"
+        r"|\bgender\b|\bincome\b"
     ),
-    "screen_visibility": r"\b(?:screen visibility|orientation|sight ?line|obstruction)\b|屏幕可见|屏幕朝向|视线|遮挡",
+    "screen_visibility": (
+        r"\b(?:screen visibility|visibility|viewability|orientation|sight ?lines?|obstruct\w*)\b"
+        r"|\bsee (?:the|this|that) (?:screen|display|billboard|panel)\b"
+        r"|\b(?:screen|display|billboard|panel) (?:be )?(?:visible|seen)\b"
+        r"|\bwhich (?:way|direction)\b.*\bfac(?:e|es|ing)\b|\b(?:screen|display) (?:direction|facing)\b"
+    ),
 }
 
 SHORTLIST_PATTERN = (
@@ -104,26 +107,41 @@ def extract_lat_lon(query: str) -> tuple[float, float] | None:
     return None
 
 
-def find_anchor(query: str, anchors: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """Match a full anchor name, or a distinctive word from one (e.g. 'Damstraat').
+def anchor_tokens(name: str) -> set[str]:
+    """Distinctive words of an anchor name: long words and house numbers, minus generic words."""
+    return {
+        token
+        for token in re.findall(r"[a-z0-9]+", name.lower())
+        if (len(token) >= 5 or token.isdigit()) and token not in GENERIC_ANCHOR_TOKENS
+    }
 
-    Query words must equal a name word; generic words such as 'direction' or
-    'boulevard' never select an anchor on their own.
+
+def find_anchors(query: str, anchors: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the best-matching anchors: one for a clear reference, several if it is ambiguous.
+
+    A full name wins outright. Otherwise the anchors sharing the most distinctive
+    words with the query are returned; a house number alone never selects one.
     """
     q = query.lower()
     exact = [anchor for anchor in anchors if str(anchor["name"]).lower() in q]
     if exact:
-        return max(exact, key=lambda row: len(str(row["name"])))
+        return [max(exact, key=lambda row: len(str(row["name"])))]
     query_tokens = set(re.findall(r"[a-z0-9]+", q))
+    scored = []
     for anchor in anchors:
-        name_tokens = {
-            token
-            for token in re.findall(r"[a-z0-9]+", str(anchor["name"]).lower())
-            if len(token) >= 5 and token not in GENERIC_ANCHOR_TOKENS
-        }
-        if name_tokens & query_tokens:
-            return anchor
-    return None
+        shared = anchor_tokens(str(anchor["name"])) & query_tokens
+        if any(not token.isdigit() for token in shared):
+            scored.append((len(shared), anchor))
+    if not scored:
+        return []
+    best = max(score for score, _ in scored)
+    return [anchor for score, anchor in scored if score == best]
+
+
+def find_anchor(query: str, anchors: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The single anchor a query names, or None when there is none or the name is ambiguous."""
+    matches = find_anchors(query, anchors)
+    return matches[0] if len(matches) == 1 else None
 
 
 def is_model_level_question(query: str) -> bool:
@@ -146,7 +164,10 @@ def model_validation_response(bundle: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def out_of_scope_response(bundle: dict[str, Any], doc_result: dict[str, Any] | None = None) -> dict[str, Any]:
+def out_of_scope_response(
+    bundle: dict[str, Any], doc_result: dict[str, Any] | None = None, include_review: bool = False
+) -> dict[str, Any]:
+    """include_review adds a withheld draft for evaluation only; it never reaches the CLI output."""
     response = {
         "kind": "out_of_scope",
         "boundary": "This request is outside what the Amsterdam screening tools can answer; nothing was estimated.",
@@ -155,7 +176,8 @@ def out_of_scope_response(bundle: dict[str, Any], doc_result: dict[str, Any] | N
         "runtime": bundle.get("runtime", {}),
     }
     if doc_result is not None:
-        response["doc_qa"] = {key: doc_result[key] for key in ["mode", "reason", "detail"] if key in doc_result}
+        keys = ["mode", "reason", "detail"] + (["draft", "draft_citations", "unsupported_numbers"] if include_review else [])
+        response["doc_qa"] = {key: doc_result[key] for key in keys if key in doc_result}
     return response
 
 
@@ -258,6 +280,7 @@ def run(
     candidate_name: str = "CLI candidate",
     doc_mode: str | None = None,
     llm: LLM | None = None,
+    include_review: bool = False,
 ) -> dict[str, Any]:
     """Route a request: refusals, then deterministic tools, then documentation questions."""
     bundle = load_runtime_bundle()
@@ -269,8 +292,16 @@ def run(
         candidate = evaluate_location(lat_lon[0], lat_lon[1], candidate_name, bundle=bundle)
         return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
 
-    anchor = find_anchor(query, bundle["anchors"])
+    matches = find_anchors(query, bundle["anchors"])
+    anchor = matches[0] if len(matches) == 1 else None
     asks_for_shortlist = bool(re.search(SHORTLIST_PATTERN, query.lower()))
+    if len(matches) > 1 and not asks_for_shortlist:
+        return {
+            "kind": "ambiguous_reference",
+            "matching_anchors": [str(row["name"]) for row in matches],
+            "boundary": "The name matches more than one location; nothing was estimated. Use the full name.",
+            "runtime": bundle.get("runtime", {}),
+        }
     if anchor and not asks_for_shortlist:
         candidate = evaluate_anchor(anchor, bundle)
         return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
@@ -281,7 +312,7 @@ def run(
         doc_result = answer_question(query, mode=mode, llm=llm)
         if doc_result["status"] == "answered":
             return doc_answer_response(doc_result, bundle)
-        return out_of_scope_response(bundle, doc_result)
+        return out_of_scope_response(bundle, doc_result, include_review=include_review)
 
     candidates = [evaluate_anchor(item, bundle) for item in bundle["anchors"]]
     brief = parse_campaign_brief(query)
@@ -315,6 +346,11 @@ def print_human(result: dict[str, Any]) -> None:
         print("Missing inputs: " + "; ".join(result["missing_inputs"]))
         for source in result.get("sources", []):
             print(f"See: {source['label']}")
+        return
+    if result["kind"] == "ambiguous_reference":
+        print(result["boundary"])
+        for name in result["matching_anchors"]:
+            print(f"- {name}")
         return
     if result["kind"] == "doc_answer":
         print(result["answer"])

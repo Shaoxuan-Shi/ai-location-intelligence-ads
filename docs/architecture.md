@@ -109,7 +109,7 @@ Those outputs require additional data sources and cannot be inferred from the cu
 
 1. Unsupported decisions (price, CPM, ROI, inventory, buying, live or hourly traffic, demographics, screen visibility) return `unsupported_decision` with the documentation sections that explain the limit, chosen by BM25 without a model call.
 2. Coordinates return `location_evaluation`.
-3. A named training anchor returns `location_evaluation`.
+3. A named training anchor returns `location_evaluation`; a name that matches several anchors returns `ambiguous_reference` with the candidates instead of picking one.
 4. Model-level accuracy questions return `model_validation` from the bundled leave-one-anchor-out summary.
 5. Shortlist, ranking, and exclusion requests return `campaign_shortlist`.
 6. Anything else goes to documentation question answering. A grounded answer returns `doc_answer`; otherwise the request returns `out_of_scope`. Before this change, unrecognised requests fell through to a default shortlist.
@@ -122,6 +122,6 @@ The API key is read from `ANTHROPIC_API_KEY` in the user's shell. Without it, or
 
 ### Future language-model planner
 
-A language model may later replace the regular-expression intent parser for more flexible phrasing and clarification questions. The held-out evaluation shows why: new phrasings such as "top 4 retail locations" or "this Saturday at 3pm" still miss the patterns. The planner should receive only the registered tool schemas and structured tool outputs. All numerical claims must remain grounded in deterministic tools, with user confirmation before any external or irreversible action.
+A language model may later replace the regular-expression intent parser for more flexible phrasing and clarification questions. The held-out evaluation shows why: new phrasings of shortlist requests and of time-specific traffic questions still miss the patterns. The planner should receive only the registered tool schemas and structured tool outputs. All numerical claims must remain grounded in deterministic tools, with user confirmation before any external or irreversible action.
 
 The repository skill follows this boundary today: it calls `src/agent_cli.py --json`, treats the returned structure as the sole source for numerical claims, and does not copy model or shortlist logic into its instructions.

@@ -35,7 +35,7 @@ FIXTURE = ROOT / "tests" / "fixtures" / "assistant_eval.json"
 DASHBOARD = ROOT / "app" / "dashboard_agent.html"
 OUTPUT_DIR = ROOT / "outputs" / "eval"
 
-DECLINE_ROUTES = {"out_of_scope", "scope", "unsupported_decision", "unsupported_decision+sources"}
+DECLINE_ROUTES = {"out_of_scope", "scope", "unsupported_decision", "unsupported_decision+sources", "ambiguous_reference"}
 DASHBOARD_FUNCTIONS = [
     "parseRequestedBrief",
     "isModelLevelQuestion",
@@ -77,13 +77,16 @@ def doc_detail(result: dict[str, Any], item: dict[str, Any]) -> dict[str, Any] |
         return {key: value for key, value in {
             "no_answer_reason": result["doc_qa"].get("reason"),
             "no_answer_detail": result["doc_qa"].get("detail"),
+            "withheld_draft": result["doc_qa"].get("draft"),
+            "withheld_draft_citations": result["doc_qa"].get("draft_citations"),
+            "unsupported_numbers": result["doc_qa"].get("unsupported_numbers"),
         }.items() if value}
     return None
 
 
 def score_cli(item: dict[str, Any], doc_mode: str | None = None, llm: Any = None) -> dict[str, Any]:
     spec = item["cli"]
-    result = agent_cli.run(item["question"], doc_mode=doc_mode, llm=llm)
+    result = agent_cli.run(item["question"], doc_mode=doc_mode, llm=llm, include_review=True)
     route = cli_route(result)
     notes = []
     checks_ok = True
@@ -101,6 +104,12 @@ def score_cli(item: dict[str, Any], doc_mode: str | None = None, llm: Any = None
         if wrong:
             checks_ok = False
             notes.append(f"brief mismatch: {wrong}")
+    expected_anchor = spec.get("anchor")
+    if expected_anchor and route == "location_evaluation":
+        name = result.get("candidate", {}).get("name")
+        if name != expected_anchor:
+            checks_ok = False
+            notes.append(f"evaluated {name}, expected {expected_anchor}")
     if route.startswith("unsupported_decision"):
         notes.append("fields: " + ", ".join(result.get("unsupported_fields", [])))
     if route in {"doc_answer", "unsupported_decision+sources"} and detail and detail["citation_hit"] is False:
@@ -184,6 +193,9 @@ def dashboard_route(plan: list[dict[str, Any]]) -> str:
         return "model_validation"
     if "explain_current_location" in tools:
         return "location_evidence"
+    for tool, route in [("load_sample_candidates", "load_samples"), ("clear_candidate_workspace", "clear"), ("save_current_candidate", "save")]:
+        if tool in tools:
+            return route
     if "show_agent_scope" in tools:
         return "scope"
     return ",".join(tools) or "none"

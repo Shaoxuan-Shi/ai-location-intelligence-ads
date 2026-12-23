@@ -189,8 +189,8 @@ class AgentBoundaryTests(unittest.TestCase):
         self.assertNotIn("candidate", result)
         self.assertNotIn("selected", result)
 
-    def test_live_and_chinese_buying_requests_are_rejected(self) -> None:
-        for query in ["What is the live foot traffic right now?", "这个点位现在可以直接购买吗？"]:
+    def test_live_and_direct_buying_requests_are_rejected(self) -> None:
+        for query in ["What is the live foot traffic right now?", "Can I buy this location directly?"]:
             with self.subTest(query=query):
                 result = run_agent_cli(query)
                 self.assertEqual(result["kind"], "unsupported_decision")
