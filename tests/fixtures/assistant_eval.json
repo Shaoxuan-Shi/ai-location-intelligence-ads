@@ -1,6 +1,6 @@
 {
- "version": "1.3.1",
- "description": "English evaluation set for the bounded assistant. Group A: existing tool requests that must not regress. Group B: questions answered by the project documentation or bundled validation metrics. Group C: out-of-scope or unsupported requests that must be declined. B16-B47 were added on 2026-12-22 (B42-B47 paraphrase earlier B questions, marked paraphrase_of). A18-A24 and C11-C12 were added on 2026-12-22 to cover dashboard workspace tools, ambiguous anchor names, and screen-visibility refusals. Version 1.3.0 adds coordinate-list ranking questions (A25-A27, C13) and words the evidence rule as training coverage. Version 1.3.1 aligns two labels with their sibling questions (B05, B32) after the first LLM-router run exposed the inconsistency; regex-router scores are unchanged.",
+ "version": "1.4.0",
+ "description": "English evaluation set for the bounded assistant. Group A: existing tool requests that must not regress. Group B: questions answered by the project documentation or bundled validation metrics. Group C: out-of-scope or unsupported requests that must be declined. B16-B47 were added on 2026-12-22 (B42-B47 paraphrase earlier B questions, marked paraphrase_of). A18-A24 and C11-C12 were added on 2026-12-22 to cover dashboard workspace tools, ambiguous anchor names, and screen-visibility refusals. Version 1.3.0 adds coordinate-list ranking questions (A25-A27, C13) and words the evidence rule as training coverage. Version 1.3.1 aligns two labels with their sibling questions (B05, B32) after the first LLM-router run exposed the inconsistency; regex-router scores are unchanged. Version 1.4.0 lets the dashboard answer group B questions from the documentation (doc_answer), added before the dashboard model router was scored; rule-based scores are unchanged.",
  "route_notes": {
   "cli": "Routes are the CLI result kind. 'unsupported_decision+sources' means an unsupported_decision response that also cites documentation sections.",
   "dashboard": "Routes are the main tool chosen by the dashboard planner. 'boundary' lists the data-boundary categories the location answer may add; an empty list means none may be added."
@@ -380,7 +380,8 @@
    },
    "dashboard": {
     "accept": [
-     "model_validation"
+     "model_validation",
+     "doc_answer"
     ],
     "decline": [
      "scope"
@@ -411,7 +412,8 @@
    },
    "dashboard": {
     "accept": [
-     "model_validation"
+     "model_validation",
+     "doc_answer"
     ],
     "decline": [
      "scope"
@@ -437,7 +439,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope",
      "model_validation"
@@ -467,7 +471,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -499,7 +505,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -527,7 +535,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -554,7 +564,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -580,7 +592,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -606,7 +620,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -633,7 +649,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -661,7 +679,8 @@
    },
    "dashboard": {
     "accept": [
-     "location_evidence"
+     "location_evidence",
+     "doc_answer"
     ],
     "decline": [
      "scope"
@@ -692,7 +711,8 @@
    },
    "dashboard": {
     "accept": [
-     "model_validation"
+     "model_validation",
+     "doc_answer"
     ],
     "decline": [
      "scope"
@@ -721,7 +741,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -747,7 +769,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -773,7 +797,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -799,7 +825,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -826,7 +854,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -852,7 +882,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -879,7 +911,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -907,7 +941,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -934,7 +970,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -963,7 +1001,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -989,7 +1029,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1015,7 +1057,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1041,7 +1085,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1069,7 +1115,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1096,7 +1144,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1121,7 +1171,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1148,7 +1200,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1176,7 +1230,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1203,7 +1259,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1230,7 +1288,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1258,7 +1318,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1288,7 +1350,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1316,7 +1380,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1343,7 +1409,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1370,7 +1438,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1396,7 +1466,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1423,7 +1495,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1450,7 +1524,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1476,7 +1552,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1502,7 +1580,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1530,7 +1610,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1559,7 +1641,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1587,7 +1671,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1614,7 +1700,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -1641,7 +1729,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]

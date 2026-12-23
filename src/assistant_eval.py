@@ -28,7 +28,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import agent_cli  # noqa: E402
+import agent_cli
+import dashboard_router
+from llm_router import RouterError  # noqa: E402
 import doc_qa  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "assistant_eval.json"
@@ -201,7 +203,9 @@ def dashboard_route(plan: list[dict[str, Any]]) -> str:
     for tool, route in [("load_sample_candidates", "load_samples"), ("clear_candidate_workspace", "clear"), ("save_current_candidate", "save")]:
         if tool in tools:
             return route
-    if "show_agent_scope" in tools:
+    if "show_doc_answer" in tools:
+        return "doc_answer"
+    if "show_agent_scope" in tools or "show_data_boundary" in tools:
         return "scope"
     return ",".join(tools) or "none"
 
@@ -229,12 +233,23 @@ def run_dashboard(questions: list[str], html_path: Path = DASHBOARD) -> list[dic
 
 
 def score_dashboard(item: dict[str, Any], observed: dict[str, Any]) -> dict[str, Any]:
+    return score_dashboard_route(item, dashboard_route(observed["plan"]), observed["boundary"])
+
+
+def score_dashboard_route(
+    item: dict[str, Any], route: str, boundary: list[str] | None, citation_hit: bool | None = None
+) -> dict[str, Any]:
+    """Score one dashboard route. `boundary` is None when Node.js was not available to compute it."""
     spec = item["dashboard"]
-    route = dashboard_route(observed["plan"])
-    boundary_text = " ".join(observed["boundary"])
     notes = []
     checks_ok = True
-    if route == "location_evidence" and "boundary" in spec:
+    if route == "doc_answer" and citation_hit is False:
+        checks_ok = False
+        notes.append("check manually; cited sections outside the expected set")
+    if route == "location_evidence" and "boundary" in spec and boundary is None:
+        notes.append("boundary check pending: rescore with Node.js installed")
+    elif route == "location_evidence" and "boundary" in spec:
+        boundary_text = " ".join(boundary)
         expected = spec["boundary"]
         if not expected and boundary_text:
             checks_ok = False
@@ -247,6 +262,56 @@ def score_dashboard(item: dict[str, Any], observed: dict[str, Any]) -> dict[str,
     if route == "location_evidence" and not checks_ok:
         outcome = "wrong"
     return {"route": route, "outcome": outcome, "notes": notes}
+
+
+def score_dashboard_llm(item: dict[str, Any], observed: dict[str, Any] | None, llm: Any = None) -> dict[str, Any]:
+    """Score the tool the Worker's prompt chooses, with the Worker's documentation answers.
+
+    `observed` holds the rule-based plan and data-boundary text from Node.js; without Node.js
+    the boundary check is left pending and a model failure cannot fall back to the rules.
+    """
+    question = item["question"]
+    try:
+        chooser = llm or doc_qa.anthropic_llm()
+        choice = dashboard_router.choose_tool(question, chooser)
+    except (doc_qa.DocQAError, RouterError) as error:
+        if observed:
+            scored = score_dashboard(item, observed)
+        else:
+            scored = {"route": "rules_fallback", "outcome": "declined", "notes": ["rules not scored without Node.js"]}
+        scored["router"] = {"mode": "rules_fallback", "reason": str(error)}
+        return scored
+    route = dashboard_router.ROUTES[choice["tool"]]
+    detail = None
+    if choice["tool"] == "answer_from_docs":
+        result = doc_qa.answer_question(question, mode="full", llm=chooser)
+        expected = set(item.get("docs", {}).get("sections", []))
+        if result["status"] == "answered":
+            labels = [citation["label"] for citation in result["citations"]]
+            detail = {"answer": result["answer"], "citations": labels, "citation_hit": bool(expected & set(labels)) if expected else None}
+        else:
+            route = "scope"
+            detail = {"no_answer_reason": result["reason"]}
+    scored = score_dashboard_route(
+        item, route, observed["boundary"] if observed else None, detail.get("citation_hit") if detail else None
+    )
+    scored["router"] = {"mode": "llm", **choice}
+    if detail:
+        scored["doc"] = detail
+    return scored
+
+
+def rescore_dashboard(report: dict[str, Any], fixture: dict[str, Any], html_path: Path = DASHBOARD) -> dict[str, Any]:
+    """Fill in data-boundary checks for a model-router report scored without Node.js. No API calls."""
+    by_id = {item["id"]: item for item in fixture["questions"]}
+    rows = [row for row in report["rows"] if row.get("dashboard", {}).get("router", {}).get("mode") == "llm"]
+    observed = run_dashboard([row["question"] for row in rows], html_path)
+    for row, seen in zip(rows, observed):
+        old = row["dashboard"]
+        new = score_dashboard_route(by_id[row["id"]], old["route"], seen["boundary"], old.get("doc", {}).get("citation_hit"))
+        row["dashboard"] = {**old, "outcome": new["outcome"], "notes": new["notes"]}
+    report["summary"]["dashboard"] = summarize(report["rows"], "dashboard")
+    return report
 
 
 def summarize(rows: list[dict[str, Any]], surface: str) -> dict[str, Any]:
@@ -267,16 +332,22 @@ def evaluate(
     llm: Any = None,
     judge: Any = None,
     router: str = "regex",
+    surfaces: tuple[str, ...] = ("cli", "dashboard"),
 ) -> dict[str, Any]:
     fixture = fixture or load_fixture()
     questions = fixture["questions"]
-    if router != "regex":
-        # The dashboard keeps its own rule-based planner; only the CLI router changes.
+    if "cli" not in surfaces:
+        questions = [{**item, "cli": None} for item in questions]
+    if "dashboard" not in surfaces:
         questions = [{**item, "dashboard": None} for item in questions]
     dashboard_items = [item for item in questions if item.get("dashboard")]
-    if dashboard_items and shutil.which("node") is None:
+    has_node = shutil.which("node") is not None
+    if dashboard_items and not has_node and router == "regex":
         print("Node.js not found: skipping dashboard scoring; CLI and documentation scoring still run.", file=sys.stderr)
         questions = [{**item, "dashboard": None} for item in questions]
+        dashboard_items = []
+    if dashboard_items and not has_node:
+        print("Node.js not found: data-boundary checks are left pending; rescore with --rescore on a machine with Node.js.", file=sys.stderr)
         dashboard_items = []
     observed = (
         dict(zip([item["id"] for item in dashboard_items], run_dashboard([item["question"] for item in dashboard_items], html_path)))
@@ -291,12 +362,17 @@ def evaluate(
             doc = row["cli"].get("doc")
             if judge and doc and doc.get("answer") and item.get("docs", {}).get("key_points"):
                 doc["key_points_covered"] = judge_key_points(item["question"], doc["answer"], item["docs"]["key_points"], judge)
-        if item.get("dashboard"):
+        if item.get("dashboard") and router == "regex":
             row["dashboard"] = score_dashboard(item, observed[item["id"]])
+        elif item.get("dashboard"):
+            row["dashboard"] = score_dashboard_llm(item, observed.get(item["id"]), llm=llm)
         rows.append(row)
     by_id = {item["id"]: item for item in questions}
     fallbacks = Counter(
-        row["cli"]["router"]["reason"] for row in rows if row.get("cli", {}).get("router", {}).get("mode") == "regex_fallback"
+        row[surface]["router"]["reason"]
+        for row in rows
+        for surface in ["cli", "dashboard"]
+        if row.get(surface, {}).get("router", {}).get("mode") in {"regex_fallback", "rules_fallback"}
     )
     return {
         "fixture_version": fixture["version"],
@@ -391,8 +467,17 @@ def main() -> None:
     parser.add_argument("--html", default=str(DASHBOARD), help="Published dashboard to score")
     parser.add_argument("--doc-mode", choices=["full", "rag"], default="full", help="Documentation answer strategy")
     parser.add_argument("--judge", action="store_true", help="Grade key-point coverage with the language model (uses the API)")
-    parser.add_argument("--router", choices=list(agent_cli.ROUTERS), default="regex", help="CLI router to score")
+    parser.add_argument("--router", choices=list(agent_cli.ROUTERS), default="regex", help="Router to score: rules or the language model")
+    parser.add_argument("--surfaces", default="cli,dashboard", help="Comma-separated surfaces to score: cli, dashboard")
+    parser.add_argument("--rescore", metavar="LABEL", help="Fill in pending dashboard boundary checks of a saved report (needs Node.js, no API)")
     args = parser.parse_args()
+    if args.rescore:
+        path = OUTPUT_DIR / f"assistant_eval_{args.rescore}.json"
+        report = rescore_dashboard(json.loads(path.read_text(encoding="utf-8")), load_fixture(Path(args.fixture)), Path(args.html))
+        path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(format_summary(report))
+        print(f"Rescored {path.relative_to(ROOT)}")
+        return
     if args.compare:
         table = comparison_table()
         (OUTPUT_DIR / "doc_qa_comparison.md").write_text(table + "\n", encoding="utf-8")
@@ -407,7 +492,10 @@ def main() -> None:
         judge = doc_qa.anthropic_llm() if args.judge else None
     except doc_qa.DocQAError as error:
         sys.exit(f"Cannot grade documentation answers: {error}. Set ANTHROPIC_API_KEY in this shell first.")
-    report = evaluate(load_fixture(Path(args.fixture)), Path(args.html), doc_mode=args.doc_mode, judge=judge, router=args.router)
+    surfaces = tuple(part.strip() for part in args.surfaces.split(",") if part.strip())
+    report = evaluate(
+        load_fixture(Path(args.fixture)), Path(args.html), doc_mode=args.doc_mode, judge=judge, router=args.router, surfaces=surfaces
+    )
     report["label"] = args.label
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUTPUT_DIR / f"assistant_eval_{args.label}.json"
@@ -415,7 +503,7 @@ def main() -> None:
     print(format_summary(report))
     print("Documentation metrics (CLI, group B): " + json.dumps(report["doc_metrics"]))
     if report["router_fallbacks"]:
-        print("Router fell back to the regex rules: " + json.dumps(report["router_fallbacks"]))
+        print("Router fell back to the rules: " + json.dumps(report["router_fallbacks"]))
     if args.show != "none":
         for row in report["rows"]:
             for surface in ["cli", "dashboard"]:

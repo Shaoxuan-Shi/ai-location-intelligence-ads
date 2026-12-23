@@ -1,0 +1,291 @@
+{
+ "model": "claude-haiku-5-5",
+ "max_tokens": 2048,
+ "router": {
+  "system": "You route requests typed into the chat box of a browser dashboard that screens outdoor-advertising locations in Amsterdam.\nThe dashboard estimates typical weekly pedestrian passers from a model trained on historical sensor locations. The user can select one location on the map (the \"selected\", \"current\" or \"this\" location), save locations as candidates, and build a shortlist from the saved candidates.\nChoose exactly one tool for the request. Do not answer the request yourself and do not write any numbers of your own.\n\nTools:\n- rank_coordinates: the request types two or more coordinates and asks to rank, order, compare or shortlist them.\n- build_shortlist: the user wants a shortlist or ranking of the saved candidates produced now, possibly under a different objective or evidence policy.\n- explain_exclusions: why saved candidates were excluded from the shortlist.\n- explain_candidate_status: why one named candidate is shortlisted, eligible or excluded.\n- compare_saved_candidates: compare the saved candidates with each other.\n- save_current_candidate: save or add the selected location to the candidates.\n- load_sample_candidates: load the example candidates.\n- clear_candidate_workspace: remove all saved candidates.\n- explain_current_location: a question about the selected location: its estimate, drivers, reliability, caution signals, nearby anchors, place counts or whether it suits a campaign.\n- model_validation: the headline validation figures of the model as a whole, such as its error, accuracy, ranking quality or number of training anchors. Questions about where or why the model goes wrong, or how it was built, go to answer_from_docs.\n- answer_from_docs: a question about this project's method, data, features, experiments, design, limits or how to use it.\n- decline_unsupported: the user asks for information or a decision the tools do not have. Use it even when the request also names a location. A question about why the project cannot provide such information, or what to check before a decision, goes to answer_from_docs. Fields:\n  - media_buying_decision: buying, booking, reserving or approving a screen, or asking whether to buy one\n  - price_or_cpm: price, cost, CPM or any other money figure for media\n  - campaign_roi: ROI, sales, conversions, revenue or other campaign outcomes\n  - inventory_availability: whether screens, slots or panels are free, available or bookable\n  - live_or_hourly_traffic: footfall now, today, on a given day or hour, by time of day, per hour or per day\n  - audience_demographics: who the passers are: age, gender, income or other audience profile\n  - screen_visibility: whether a screen can be seen, which way it faces, sight lines or obstructions\n- out_of_scope: anything unrelated to this project, such as weather, general knowledge, directions or small talk.\n\nArguments, only when the request states them:\n- objective: one of exposure, tourism, retail, transit (build_shortlist, rank_coordinates)\n- evidence_policy: one of strict, balanced, exploratory (build_shortlist, rank_coordinates)\n- size: number of sites wanted, 1 to 8 (build_shortlist)\n- fields: one or more field names from the list above (decline_unsupported)\n\nReply with JSON only: {\"tool\": \"<tool name>\", \"args\": {...}}",
+  "tools": [
+   "rank_coordinates",
+   "build_shortlist",
+   "explain_exclusions",
+   "explain_candidate_status",
+   "compare_saved_candidates",
+   "save_current_candidate",
+   "load_sample_candidates",
+   "clear_candidate_workspace",
+   "explain_current_location",
+   "model_validation",
+   "answer_from_docs",
+   "decline_unsupported",
+   "out_of_scope"
+  ],
+  "objectives": [
+   "exposure",
+   "tourism",
+   "retail",
+   "transit"
+  ],
+  "policies": [
+   "strict",
+   "balanced",
+   "exploratory"
+  ],
+  "fields": [
+   "media_buying_decision",
+   "price_or_cpm",
+   "campaign_roi",
+   "inventory_availability",
+   "live_or_hourly_traffic",
+   "audience_demographics",
+   "screen_visibility"
+  ]
+ },
+ "docs": {
+  "system": "You answer questions about the Amsterdam OOH Location Intelligence project using only the documentation sections provided.\n\nRules:\n1. Use only facts stated in the sections. Do not add outside knowledge.\n2. Every number you write must appear in a section you cite.\n3. Cite the sections you used by their exact label.\n4. If the sections do not answer the question, set \"answerable\" to false and leave \"answer\" empty.\n5. Never estimate traffic, prices, ROI or other values yourself.\n6. Write in English, at most 120 words, plain sentences. For a broad question, summarise the main points and leave out detail rather than going over the limit.\n\nReturn only a JSON object, with no text before or after it: {\"answerable\": true or false, \"answer\": \"...\", \"citations\": [\"label\", ...]}",
+  "sections": [
+   {
+    "label": "README.md › Amsterdam OOH Location Intelligence",
+    "text": "_Evidence-based site screening and campaign shortlisting for outdoor advertising in Amsterdam._\n\n> **Portfolio case study:** This repository documents the design, implementation, validation, and engineering decisions behind an end-to-end location-intelligence product."
+   },
+   {
+    "label": "README.md › Overview",
+    "text": "Media planners need to prioritize candidate advertising locations before they have complete screen, inventory, and price data. This project turns public pedestrian counts and location context into a transparent first-pass decision workflow.\n\n1. Select an Amsterdam coordinate.\n2. Estimate typical weekly pedestrian exposure.\n3. Inspect the prediction interval and local reliability evidence.\n4. Compare saved candidates for a campaign objective.\n5. Produce an evidence-filtered shortlist for field validation.\n\nThe result is a static interactive dashboard backed by a reproducible Python pipeline. It supports screening and relative ranking and does not predict campaign ROI.\n\n- [Architecture and bounded agent](docs/architecture.md)\n- [Methodology](docs/methodology.md)\n- [Model card and field-validation gaps](docs/model_card.md)\n- [Results and failure cases](docs/results_summary.md)\n- [Self-review of agent boundary cases](docs/self_review.md)\n\nWhen GitHub Pages is enabled, the repository root opens the live dashboard automatically through `index.html`."
+   },
+   {
+    "label": "README.md › Questions it answers",
+    "text": "The tool is meant for the first round of site screening:\n\n- Which candidate locations deserve field validation first?\n- What evidence supports or weakens each estimate?\n- How does the shortlist change for exposure, tourism, retail, or commuter campaigns?\n\nCampaign rules remain separate from the footfall model. Business preferences filter and rank existing evidence; they do not alter the predicted traffic."
+   },
+   {
+    "label": "README.md › Key results",
+    "text": "The model is trained on 65 weeks of Amsterdam Crowdmonitor history and 25 usable location anchors. Every reported held-out prediction is made without training on that location.\n\n| Measure | Result |\n| --- | ---: |\n| Selected model | Huber-Ridge log-linear regression |\n| LOOCV RMSE on log scale | 0.567 |\n| Mean-baseline LOOCV RMSE on log scale | 1.506 |\n| Median held-out percentage error | 33.2% |\n| LOOCV rank correlation | 0.874 |\n\nThe model is useful for relative screening and ranking but is not precise enough to replace fieldwork. The [results summary](docs/results_summary.md) documents model comparisons, rejected features, and the largest failure cases."
+   },
+   {
+    "label": "README.md › What the dashboard does",
+    "text": "- Estimate typical weekly passers for a map-selected location\n- Show an approximate 80% prediction interval\n- Report comparable-anchor support, similar-anchor error, historical stability, and extrapolation evidence\n- Compare candidates using retail, horeca, transit, tourism, and shopping-area context\n- Filter and rank candidates for four campaign objectives and three evidence policies\n- Explain shortlist status, caution signals, comparable anchors, and model drivers\n- Keep all numerical answers grounded in deterministic model artifacts\n- Reuse the same versioned runtime through the Dashboard, JSON CLI, and repository skill"
+   },
+   {
+    "label": "README.md › Architecture",
+    "text": "```mermaid\nflowchart LR\n    data[\"Public pedestrian and spatial data\"] --> pipeline[\"Feature and model pipeline\"]\n    pipeline --> bundle[\"Versioned runtime bundle\"]\n    bundle --> core[\"Deterministic evaluation and shortlist core\"]\n    core --> dashboard[\"Static Dashboard\"]\n    core --> cli[\"JSON CLI\"]\n    cli --> skill[\"Repository Skill / Codex Plugin\"]\n    dashboard --> assistant[\"Bounded in-dashboard assistant\"]\n```\n\nThe published dashboard is static: model coefficients, compact features, validation evidence, and product rules are bundled into the generated HTML. See the [architecture note](docs/architecture.md) for component responsibilities.\n\nAgent-facing integrations use `outputs/runtime/runtime_bundle.json`, a compact versioned copy of the same dashboard context. `src/agent_cli.py --json` provides a deterministic adapter, and `.agents/skills/zap-location-intelligence/` teaches an agent how to invoke it without duplicating model logic. Codex can discover the repository skill after cloning and opening the project; `.codex-plugin/plugin.json` also packages the same skill for installable-plugin workflows."
+   },
+   {
+    "label": "README.md › Run locally",
+    "text": "The committed dashboard does not require a package install.\n\n```bash\nmake serve\n```\n\nOpen [http://127.0.0.1:8767/dashboard_agent.html](http://127.0.0.1:8767/dashboard_agent.html). Internet access is needed for the map libraries and basemap; the model outputs and location features are bundled into the page."
+   },
+   {
+    "label": "README.md › Verify the repository",
+    "text": "The core pipeline uses the Python standard library.\n\n```bash\nmake verify\n```\n\nThis compiles the Python source and runs unit tests for statistical helpers, geometry, coordinate boundaries, model artifacts, output schemas, prediction intervals, browser/Python prediction parity, shortlist-rule parity, and published-dashboard contracts. GitHub Actions runs the same command on every push and pull request."
+   },
+   {
+    "label": "README.md › Use the agent interface",
+    "text": "```bash\npython3 src/agent_cli.py --json \"Estimate 52.3731 4.8922\"\npython3 src/agent_cli.py --json \"Build a strict tourism top 3 shortlist\"\npython3 src/agent_cli.py \"Rank 52.3731 4.8922, 52.3780 4.9000 and 52.3600 4.8850 for retail\"\n```\n\nThese commands work from a fresh clone without downloading the raw-data cache. They return structured evidence for a bounded agent or skill; by default they do not call a language model.\n\nThe CLI returns a structured `unsupported_decision` instead of a prediction for CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, or screen-visibility requests, with the documentation sections that explain the limit. Requests it cannot route return `out_of_scope` instead of a default shortlist. Built-in shortlist examples use historical training anchors, not live ZAP inventory."
+   },
+   {
+    "label": "README.md › Ask about method and limits",
+    "text": "```bash\nexport ANTHROPIC_API_KEY=...   # kept in your shell, never in the repository\npython3 src/agent_cli.py \"Which robustness checks were run?\"\npython3 src/agent_cli.py --doc-mode rag \"What is the model card's intended use?\"\n```\n\nQuestions that no deterministic tool handles are answered from the documentation by Claude Haiku, with section citations. `--doc-mode full` (default) places all documentation in the prompt; `rag` retrieves the top three sections with BM25 first. Every number in an answer must appear in a cited section or the answer is withheld. Location estimates, shortlists, and model metrics never come from the language model. Without a key, the CLI behaves as before and points to the relevant documents.\n\n```bash\npython3 src/agent_cli.py --router llm \"Is Damstraat busy on Saturday afternoons?\"\n```\n\n`--router llm` lets Claude Haiku choose the tool instead of the fixed keyword rules. It picks a tool and options such as objective and evidence policy; coordinates and every number still come from the deterministic tools, and without a key the keyword rules answer."
+   },
+   {
+    "label": "README.md › Evaluate the assistant",
+    "text": "```bash\nmake eval        # routing for CLI and dashboard; offline, deterministic\nmake eval-docs   # documentation answers in full and rag mode; uses the API (a few US cents)\nmake eval-router-dev       # language-model router on the development set; uses the API\nmake eval-router-holdout   # held-out set, run once after the router prompt is frozen\n```\n\nThe [assistant evaluation](docs/assistant_evaluation.md) reports the method and scores, including a held-out question set that was not used to tune the rules."
+   },
+   {
+    "label": "README.md › Rebuild the model",
+    "text": "To download the public source data and regenerate the core model and dashboard:\n\n```bash\nmake pipeline\n```\n\nTo rebuild from data already cached in `data/raw/`:\n\n```bash\nmake rebuild\n```\n\nRaw source files are intentionally excluded from version control. The committed processed tables, model summaries, and dashboard make the result reviewable without a roughly 200 MB data download. See [data/README.md](data/README.md) for source and file details."
+   },
+   {
+    "label": "README.md › Repository guide",
+    "text": "```text\napp/                 Current dashboard plus preserved product iterations\ndata/processed/      Compact modeling tables\ndocs/                Product, architecture, method, model, and results notes\noutputs/tables/      Model artifacts and experiment summaries\noutputs/runtime/     Compact versioned runtime bundle\n.agents/skills/      Auto-discovered repository skill for Codex\n.codex-plugin/       Installable Codex plugin manifest\nsrc/                 Data, feature, modeling, evaluation, and UI pipeline\ntests/               Core logic and repository-contract tests\n```\n\n`app/dashboard_agent.html` and `src/generate_dashboard.py` are the current V2 product. `dashboard.html` and `generate_dashboard_assistant_v1.py` retain the earlier V1 product iteration."
+   },
+   {
+    "label": "README.md › Limits",
+    "text": "- Training data is small and historical: 25 anchors from 2023-01-02 to 2024-03-25.\n- POI and accessibility variables are proxies for pedestrian movement.\n- The model does not observe screen direction, visibility, obstruction, dwell time, media cost, availability, or audience demographics.\n- Estimates are for Amsterdam and should not be transferred to another city without recalibration.\n- Predictions describe association and screening value, not causal campaign lift.\n\nThe tool is for early-stage screening. The [model card](docs/model_card.md#decision-gaps-and-field-validation) lists what to check during field validation before any media-buying decision."
+   },
+   {
+    "label": "README.md › Data sources",
+    "text": "- [Amsterdam Open Data API](https://api.data.amsterdam.nl/v1) for Crowdmonitor and official spatial context\n- [OpenStreetMap](https://www.openstreetmap.org/copyright) for shops, tourism, lodging, and transit context"
+   },
+   {
+    "label": "README.md › License",
+    "text": "Original code and documentation are available for portfolio evaluation under the [Portfolio Source License](LICENSE). Third-party datasets and services remain subject to their original provider terms."
+   },
+   {
+    "label": "architecture.md › Architecture",
+    "text": "The repository keeps modeling, product rules, and presentation separate so that campaign preferences cannot silently change the traffic estimate.\n\n```mermaid\nflowchart LR\n    sources[\"Amsterdam Open Data and OpenStreetMap\"] --> fetch[\"Fetch and cache\"]\n    fetch --> features[\"Location feature pipeline\"]\n    features --> experiments[\"Target and feature experiments\"]\n    experiments --> model[\"Huber-Ridge model artifact\"]\n    model --> bundle[\"Versioned runtime bundle\"]\n    bundle --> evaluator[\"Deterministic candidate evaluator\"]\n    evaluator --> evidence[\"Prediction and reliability evidence\"]\n    evidence --> rules[\"Campaign eligibility rules\"]\n    rules --> dashboard[\"Static shortlist dashboard\"]\n    rules --> cli[\"JSON CLI\"]\n    cli --> skill[\"ZAP location-intelligence skill\"]\n```"
+   },
+   {
+    "label": "architecture.md › Runtime boundary",
+    "text": "The published dashboard remains a static application. Model coefficients, compact location features, validation evidence, and shortlist rules are bundled into the generated HTML. The same generated context is also written to `outputs/runtime/runtime_bundle.json`, allowing the Python runtime, CLI, and skill to evaluate locations without the excluded 198 MB raw-data cache. A live model server is not required. Internet access is used only for map libraries and basemap tiles.\n\nThe browser and Python implementations are checked against golden coordinates and shortlist fixtures in CI. This cross-runtime contract prevents the static dashboard and agent-facing tools from silently diverging."
+   },
+   {
+    "label": "architecture.md › Main components",
+    "text": "| Component | Responsibility |\n| --- | --- |\n| `src/fetch_data.py` | Download and cache public source data |\n| `src/build_features.py` | Build reproducible location features |\n| `src/target_model_experiments.py` | Audit targets and robust-model variants |\n| `src/feature_experiments.py` | Compare candidate feature sets |\n| `src/model_weekly_passers.py` | Train, validate, and serialize the selected model |\n| `src/evaluate_location.py` | Apply the same feature and model logic to a new coordinate |\n| `src/runtime_engine.py` | Evaluate a coordinate from the compact versioned runtime bundle |\n| `src/shortlist.py` | Apply shared campaign eligibility and exposure-ranking rules |\n| `src/agent_cli.py` | Expose deterministic evaluation and shortlisting as structured JSON |\n| `src/generate_dashboard.py` | Generate the self-contained product dashboard |\n| `.agents/skills/zap-location-intelligence/` | Teach an agent when and how to invoke the deterministic tools |"
+   },
+   {
+    "label": "architecture.md › Decision boundary",
+    "text": "The model estimates typical weekly pedestrian exposure. Campaign objectives are applied afterward as transparent eligibility filters. Screen visibility, price, availability, audience demographics, and ROI remain external inputs that require operational data or field validation."
+   },
+   {
+    "label": "architecture.md › Bounded agent",
+    "text": "The V2 agent supports one job: turn a saved set of Amsterdam outdoor-advertising candidate locations into an evidence-based shortlist.\n\nIt cannot modify model predictions, access unregistered data, or make final media-buying decisions."
+   },
+   {
+    "label": "architecture.md › Workflow",
+    "text": "1. Evaluate a candidate from coordinates or a map click.\n2. Save candidates to the browser workspace.\n3. Read a campaign brief from the controls or a natural-language request.\n4. Apply transparent campaign-context and evidence filters.\n5. Rank eligible candidates by predicted typical weekly passers.\n6. Return a ranked shortlist and explicit exclusion reasons."
+   },
+   {
+    "label": "architecture.md › Registered tools",
+    "text": "- `save_current_candidate`\n- `load_sample_candidates`\n- `clear_candidate_workspace`\n- `compare_saved_candidates`\n- `set_campaign_brief`\n- `build_shortlist`\n- `explain_candidate_status`\n- `explain_exclusions`\n- `explain_current_location`\n- `explain_model_validation`\n- `rank_coordinates`: ranks up to 12 typed coordinates without saving them\n\nThe deterministic planner maps a user request to one or more of these tools. A request such as \"Build a strict tourism shortlist of three sites\" updates the brief, applies the filters, ranks eligible candidates, and returns the shortlist in sequence.\n\nQuestions can refer to a saved candidate by name. If the name is missing or ambiguous, the agent returns a boundary message instead of silently answering for another location. Caution-signal questions use a separate intent from model-driver questions."
+   },
+   {
+    "label": "architecture.md › Filter first, rank second",
+    "text": "Campaign preferences leave the footfall model and its coefficients unchanged.\n\n- Maximum exposure applies no contextual filter.\n- Tourism, retail, and transit objectives require the corresponding context percentile to be at least 60.\n- Strict evidence requires zero out-of-range inputs, comparable-anchor error no greater than 75%, historical spread no greater than 45%, a feature combination within training coverage, and at least one typical feature match.\n- Balanced evidence allows at most one out-of-range input, comparable-anchor error no greater than 150%, and a feature combination that is not outside training coverage.\n- Training coverage compares the distance, in standardised feature space, from a candidate to its nearest training anchor with the training anchors' distances to their own nearest neighbours. It is reported as within training coverage (at or below the 75th percentile of those neighbour distances), at the edge, or outside (above the 90th percentile).\n- Exploratory evidence does not exclude candidates; caution signals remain visible.\n\nEligible candidates are then ranked only by the existing predicted typical weekly passers, so business preferences never enter the traffic estimate and no weighted score is needed."
+   },
+   {
+    "label": "architecture.md › State and auditability",
+    "text": "The browser stores up to 12 candidate evaluations locally. The user interface shows only decision-relevant predictions, campaign fit, reliability evidence, status, and exclusion reasons. Internal execution steps are available to tests but are not presented as a user-facing feature."
+   },
+   {
+    "label": "architecture.md › Data boundaries",
+    "text": "The agent cannot determine:\n\n- media price or CPM\n- inventory availability\n- audience demographics\n- screen orientation or visibility\n- campaign ROI\n- hourly, daily, or live traffic\n\nThose outputs require additional data sources and cannot be inferred from the current weekly Crowdmonitor model."
+   },
+   {
+    "label": "architecture.md › CLI routing order",
+    "text": "`src/agent_cli.py` has two routers. The default regular-expression router works without an API key and routes each request in a fixed order; only its last step can call a language model:\n\n1. Unsupported decisions (price, CPM, ROI, inventory, buying, live or hourly traffic, demographics, screen visibility) return `unsupported_decision` with the documentation sections that explain the limit, chosen by BM25 without a model call.\n2. Two or more coordinates return `candidate_ranking`: up to 12 points are evaluated, filtered by the brief in the request, ordered by predicted weekly passers, and grouped into tiers. A new tier starts only when the higher estimate lies above the next candidate's prediction interval, so candidates within a tier cannot be told apart. One coordinate returns `location_evaluation`.\n3. A named training anchor returns `location_evaluation`; a name that matches several anchors returns `ambiguous_reference` with the candidates instead of picking one.\n4. Model-level accuracy questions return `model_validation` from the bundled leave-one-anchor-out summary.\n5. Shortlist, ranking, and exclusion requests return `campaign_shortlist`.\n6. Anything else goes to documentation question answering. A grounded answer returns `doc_answer`; otherwise the request returns `out_of_scope`. Before this change, unrecognised requests fell through to a default shortlist."
+   },
+   {
+    "label": "architecture.md › Documentation answers",
+    "text": "`src/doc_qa.py` answers method and limitation questions from README and `docs/`, split into 61 sections labelled by file and heading. Claude Haiku receives either all sections (`full`, the default) or the three highest BM25 sections (`rag`), with the same instructions in both modes so they can be compared. The answer must cite section labels. A citation that was not in the prompt is dropped, and any number that does not appear in a cited section withholds the whole answer. The model never sees location features, coefficients, or shortlist rules as inputs to compute from, so it cannot produce an estimate.\n\nThe API key is read from `ANTHROPIC_API_KEY` in the user's shell. Without it, or when the API fails, the CLI returns `out_of_scope` with a pointer to the documents; tests and `make eval` never call the API."
+   },
+   {
+    "label": "architecture.md › Language-model router",
+    "text": "With `--router llm` (or `ZAP_ROUTER=llm`), `src/llm_router.py` asks Claude Haiku to choose one of eight tools: evaluate a coordinate, rank coordinates, evaluate a named anchor, build a shortlist, report model validation, answer from the documentation, decline an unsupported request, or mark the request out of scope. The model returns only the tool name and categorical arguments (objective, evidence policy, shortlist size, anchor name, refusal categories), each checked against a fixed list. Coordinates are read from the request text and anchor names are matched by the same code as the regular-expression router, so a name that fits several anchors still returns `ambiguous_reference`. The reply carries a `router` field naming the tool and arguments. Without an API key, or when the reply cannot be parsed or the chosen tool cannot run, the regular-expression router answers and `router.mode` is `regex_fallback`.\n\nThe dashboard keeps its rule-based planner: it is a static page, and a model router there would need a server that holds the API key and limits use.\n\nThe repository skill follows this boundary today: it calls `src/agent_cli.py --json`, treats the returned structure as the sole source for numerical claims, and does not copy model or shortlist logic into its instructions."
+   },
+   {
+    "label": "methodology.md › Modeling Philosophy",
+    "text": "The project separates four ideas that are often mixed together:\n\n1. **Foot-traffic prediction**: estimate weekly passers using historical anchor data.\n2. **Relative explanation**: show where each location sits in the distribution of retail, horeca, transit, and tourism features.\n3. **Business preference ranking**: optionally adjust recommendations for a campaign objective.\n4. **Uncertainty**: communicate when the model should be trusted less.\n\nThis separation avoids treating subjective business weights as if they were scientific footfall estimates."
+   },
+   {
+    "label": "methodology.md › Why Weekly Passers",
+    "text": "The current model predicts typical weekly passers because the available Crowdmonitor data provides weekly anchors, and weekly exposure is more stable than daily or hourly traffic for early-stage outdoor advertising site selection.\n\nDaily and hourly profiles can be useful later, but they would add scope and noise before the core ranking problem is solved.\n\nThe current pipeline audits weekly history and uses a normal-week median as the main target. Co-located directional sensors are averaged week by week because an arbitrary coordinate does not provide screen orientation. Weeks below 20% or above five times a site's raw median, plus a clearly incomplete citywide week, are excluded before calculating the median. This removes severe sensor failures without treating ordinary seasonal variation as noise.\n\nThe event API returned no records for the 2023-2024 training window. Historical WIOR roadworks were tested separately, but excluding short nearby works improved RMSE log by only 0.003 and removed many weeks whose pedestrian impact was uncertain. Roadwork filtering is documented as an experiment, not used in production."
+   },
+   {
+    "label": "methodology.md › Features and Factors",
+    "text": "The original assignment discussed high-level factors such as retail context, horeca intensity, and transit accessibility. In this project, each factor is translated into computable features.\n\n| Conceptual factor | Computable feature examples |\n| --- | --- |\n| Retail density | `shop_count_80m`, `shop_count_120m` |\n| Horeca intensity | `horeca_count_120m` |\n| Transit accessibility | `transit_stop_count_250m`, `distance_to_nearest_transit_m` |\n| Tourism attractiveness | `tourism_poi_count_300m` |\n| Retail context | `in_official_shopping_area`, `shopping_area_category` |\n\nAn expanded feature experiment also tests multiple radii, high-street retail types, lodging, nightlife, visitor destinations, city-centre distance, transit hierarchy, walkable-street length, pedestrian-street share, and intersection density. Every candidate feature must be computable for both training anchors and a new map-selected location.\n\nA separate bounded experiment uses Amsterdam's official `loopfietsnetwerk` to test pedestrian-network reach, sampled route centrality, destination-weighted route centrality, corridor continuity, and local walkway width. None reduced nested leave-one-anchor-out RMSE log, so they are documented as rejected experimental features rather than added to the production model.\n\nPercentile versions of these features are generated for interpretation. The model can still use raw or transformed numeric features."
+   },
+   {
+    "label": "methodology.md › Modeling Plan",
+    "text": "The main target is:\n\n```text\ndirection_neutral_normal_week_median\n```\n\nThe preferred target transformation is:\n\n```text\nlog1p(direction_neutral_normal_week_median)\n```\n\nThis reduces the influence of very large city-center counts and makes simple regression more stable.\n\nModels:\n\n- ordinary log-linear regression as an interpretable baseline\n- Huber-Ridge regression as the main robust regularized model\n- lasso-style feature selection if the data supports it\n- a simple decision-tree benchmark if the sample size supports it\n\nThe final recommendation does not depend on one fragile model. Outputs include held-out error, rank stability, and reproducible feature and target experiments. The selected market-context set adds high-street retail within 120m, core shopping-area membership, lodging within 500m, and horeca within 200m. On the cleaned 25-anchor target, Huber-Ridge reaches LOOCV RMSE log 0.567 versus 0.585 for ordinary Ridge, with rank correlation 0.874."
+   },
+   {
+    "label": "methodology.md › Overfitting Controls",
+    "text": "- Keep the feature set small and interpretable.\n- Use regularization for the main model.\n- Compare against simple baselines.\n- Use leave-one-out or k-fold cross-validation depending on sample size.\n- Avoid over-interpreting individual coefficients when anchors are limited.\n- Report uncertainty and limitations explicitly."
+   },
+   {
+    "label": "methodology.md › Custom Candidate Evaluation",
+    "text": "The dashboard and CLI can evaluate a new Amsterdam candidate point by latitude and longitude. The product calculates the same feature set around the point, applies the trained model, and returns:\n\n- predicted typical weekly passers\n- prediction interval\n- reliability evidence\n- percentile profile\n- nearest comparable anchor locations\n\nMap-click evaluation uses cached Amsterdam POI and shopping-area data, so it does not require a local server or live API call for each click."
+   },
+   {
+    "label": "methodology.md › Reliability Evidence",
+    "text": "The dashboard intentionally avoids a single opaque confidence score. Instead, it shows the evidence that affects trust:\n\n- comparable-anchor support\n- similar-anchor validation error\n- historical stability from weekly IQR/median\n- training-range check with both single-feature extrapolation and training coverage of the whole feature combination (within, at the edge, or outside)\n\nThe prediction interval remains beside the point estimate as the primary uncertainty range. The evidence cards explain whether weak comparables, volatile historical traffic, or an unusual feature profile make transfer to the candidate less defensible."
+   },
+   {
+    "label": "model_card.md › Intended use",
+    "text": "Estimate and rank typical weekly pedestrian exposure potential for Amsterdam outdoor advertising candidate sites."
+   },
+   {
+    "label": "model_card.md › Not intended for",
+    "text": "- Real-time crowd monitoring\n- Final media-buying price decisions\n- Individual-level targeting\n- Causal campaign lift estimation"
+   },
+   {
+    "label": "model_card.md › Target",
+    "text": "Direction-neutral normal-week median passers from Amsterdam Crowdmonitor anchors. Co-located directional sensors are averaged week by week, and only severe sensor failures or clearly incomplete weeks are removed."
+   },
+   {
+    "label": "model_card.md › Input features",
+    "text": "Production input features:\n\n- retail POI counts within local buffers\n- horeca counts within local buffers\n- transit stop counts and nearest transit distance\n- tourism POI counts\n- official shopping-area membership\n- high-street retail types within 120m\n- horeca within 200m\n- lodging within 500m\n- key shopping-area membership"
+   },
+   {
+    "label": "model_card.md › Main model",
+    "text": "Huber-Ridge regression on `log1p(direction_neutral_normal_week_median)`, using Ridge regularization with robust residual weighting (`alpha=3`, Huber `delta=1.35`)."
+   },
+   {
+    "label": "model_card.md › Robustness checks",
+    "text": "- ordinary linear regression\n- ridge regression with cross-validation\n- direction-neutral versus directional target definitions\n- severe-anomaly and historical-roadwork week filtering\n- stability-weighted Ridge\n- lasso-style feature selection if stable\n- simple tree benchmark if sample size is sufficient"
+   },
+   {
+    "label": "model_card.md › Risks",
+    "text": "- Small anchor set\n- Historical data\n- Proxy features\n- Spatial autocorrelation\n- Direction-specific exposure cannot be estimated without screen orientation or sensor coverage metadata\n- Limited transferability outside Amsterdam without recalibration"
+   },
+   {
+    "label": "model_card.md › Reliability presentation",
+    "text": "The interface shows the prediction interval with the estimate. Instead of a single confidence score, the reliability panel reports comparable-anchor feature distance, similar-anchor held-out error, historical weekly spread, and a training-range check that combines single-feature extrapolation with training coverage of the whole feature combination."
+   },
+   {
+    "label": "model_card.md › Decision gaps and field validation",
+    "text": "The model supports early site screening. A media-buying decision still needs information that is not available for arbitrary coordinates in the current public data."
+   },
+   {
+    "label": "model_card.md › Missing decision inputs",
+    "text": "| Missing input | Why it matters | Practical next step |\n| --- | --- | --- |\n| Screen direction and orientation | Total street traffic is not the same as traffic facing the display | Observe approach direction on both sides of the street |\n| Sight line and obstruction | Buildings, trees, street furniture, and other screens affect viewability | Record viewing distance and blocked angles during a site visit |\n| Dwell time and crossing behavior | A slower audience may be more valuable than a larger passing flow | Observe crossings, queues, stops, and waiting areas |\n| Inventory and price | Exposure alone cannot determine value for money | Join the shortlist with availability, format, and CPM data |\n| Audience profile | Weekly passers do not describe age, intent, or campaign fit | Add privacy-safe audience or survey data where permitted |\n| Current local conditions | Historical counts may not reflect recent construction or route changes | Run short manual counts at relevant times before purchase |"
+   },
+   {
+    "label": "model_card.md › How to use the current output",
+    "text": "1. Use predicted weekly passers to screen and order candidate locations.\n2. Use prediction intervals and caution signals to decide where validation matters most.\n3. Compare the model estimate with short on-site counts and local route observations.\n4. Add commercial and screen-level data before making a final media decision."
+   },
+   {
+    "label": "results_summary.md › Model Results",
+    "text": "Updated on 2026-09-18 from cached Amsterdam weekly Crowdmonitor history."
+   },
+   {
+    "label": "results_summary.md › Data Coverage",
+    "text": "- Weekly history rows: 2,017\n- Weekly dates: 65\n- History range: 2023-01-02 to 2024-03-25\n- Crowdmonitor locations in history: 34\n- Usable model anchors with coordinates: 25 after merging one exactly co-located directional pair\n- Official horeca points: 3,920\n- OSM shop points in candidate bbox: 4,481\n- OSM transit points in candidate bbox: 1,500\n- OSM tourism/historic points in candidate bbox: 1,711"
+   },
+   {
+    "label": "results_summary.md › Feature Distribution Check",
+    "text": "| Feature | Minimum | Median | Maximum |\n| --- | ---: | ---: | ---: |\n| normal_week_median_passers | 3,415 | 160,390 | 463,537 |\n| shop_count_80m | 0 | 13 | 28 |\n| horeca_count_120m | 0 | 14 | 78 |\n| transit_stop_count_250m | 0 | 6 | 57 |\n| distance_to_nearest_transit_m | 9.2 | 151.6 | 345.3 |\n| tourism_poi_count_300m | 1 | 38 | 90 |\n| in_official_shopping_area | 0 | 0 | 1 |\n\nThe distribution check supports the move away from 1-5 manual scoring. Several variables vary meaningfully across the 25 locations, so percentile profiles and regression features are more informative than coarse bands."
+   },
+   {
+    "label": "results_summary.md › Model Comparison",
+    "text": "Leave-one-out cross-validation:\n\n| Model | Alpha | MAE | MAPE | RMSE log |\n| --- | ---: | ---: | ---: | ---: |\n| Huber-Ridge | 3.0 | 59,344 | 53.0% | 0.567 |\n| Lasso | 0.03 | 64,586 | 52.4% | 0.576 |\n| Ridge | 3.0 | 63,374 | 54.3% | 0.585 |\n| mean baseline | 0.0 | 134,107 | 302.2% | 1.506 |\n\nHuber-Ridge is the production model. It retains the same interpretable linear structure and Ridge regularization, while reducing the influence of a few anchors whose traffic is not explained by the current location features."
+   },
+   {
+    "label": "results_summary.md › Target and Robustness Experiment",
+    "text": "The public sensor metadata confirms that `CS - ri. IJplein (Oost)` and `(West)` are two cameras at the same coordinates. Deleting either camera is arbitrary, while summing may double-count exposure without screen-orientation information. The production target therefore averages exactly co-located sensors week by week into one direction-neutral anchor.\n\nThe target pipeline also removes severe local sensor failures below 20% or above five times the raw site median and one citywide incomplete week. Ordinary holidays and seasonal changes remain in the data. The main comparison was:\n\n| Target/model | RMSE log | MAPE | Rank correlation |\n| --- | ---: | ---: | ---: |\n| Original directional targets + Ridge | 0.590 | 55.1% | 0.858 |\n| Direction-neutral targets + Ridge | 0.585 | 54.3% | 0.849 |\n| Direction-neutral normal-week targets + Huber-Ridge | 0.567 | 53.0% | 0.874 |\n| Plus short nearby roadwork filtering | 0.564 | 52.7% | 0.878 |\n\nRoadwork filtering was rejected for production. Its incremental RMSE gain was only 0.003, while proximity to a registered work does not prove pedestrian disruption. The historical events API returned no records for the training window, so no event adjustment is claimed."
+   },
+   {
+    "label": "results_summary.md › Feature Experiment",
+    "text": "The pipeline tests more than 30 individual additions and grouped feature sets using the same leave-one-anchor-out procedure. The selected compact market-context set adds:\n\n- high-street retail count within 120m\n- Amsterdam key-shopping-area membership\n- lodging count within 500m\n- horeca count within 200m\n\nOn the cleaned target, the compact ten-feature Ridge records RMSE log 0.585. Replacing horeca within 200m with 300m lowers Huber-Ridge RMSE to 0.562 but reduces rank correlation from 0.874 to 0.849. The 200m version remains in production because point accuracy and candidate ranking both matter.\n\nStreet-network proxies, intersection density, pedestrian-street share, transit hierarchy, and several multi-scale counts were tested but did not improve the held-out result. Screen orientation, visibility, and obstruction remain unavailable for arbitrary coordinates."
+   },
+   {
+    "label": "results_summary.md › Pedestrian-Network Experiment",
+    "text": "A second experiment fetched 239,416 road, footpath, and crossing edges from four bounded regions of Amsterdam's official `loopfietsnetwerk` extract dated 2026-08-16. It tested:\n\n- network length reachable within 400m walking distance\n- sampled pedestrian route centrality within 800m\n- transit-to-destination route centrality within 800m\n- uninterrupted corridor continuity\n- local mapped walkway width\n\nThe experiment first exposed and corrected an isolated-segment snapping failure at Molensteeg by requiring candidate points and destinations to join the main local walking-network component.\n\n| Feature set | Nested LOOCV RMSE log | Nested MAE | Change in RMSE log |\n| --- | ---: | ---: | ---: |\n| Prior production features and directional target | 0.590 | 61,387 | baseline |\n| + network reach | 0.597 | 58,854 | 1.1% worse |\n| + corridor continuity | 0.598 | 62,207 | 1.3% worse |\n| + pedestrian route centrality | 0.605 | 59,402 | 2.5% worse |\n| + local walkway width | 0.613 | 48,299 | 3.8% worse |\n| + all network features | 0.728 | 54,000 | 23.3% worse |\n\nWalkway width reduced MAE but worsened RMSE log and percentage error, indicating uneven gains across high- and low-traffic anchors. None of the network additions improved the primary nested held-out metric, so no network feature was added to the production model. The result does not show that pedestrian routing is irrelevant; it shows that these public-data proxies were not sufficiently reliable with the available spatial anchors. This experiment predates the direction-neutral target and is not used to claim a new production gain."
+   },
+   {
+    "label": "results_summary.md › Current Main Model",
+    "text": "Selected model:\n\n```text\nHuber-Ridge regression on log1p(direction-neutral normal-week median), alpha = 3.0, delta = 1.35\n```\n\nValidation summary:\n\n- train RMSE log: 0.443\n- leave-one-anchor-out RMSE log: 0.567\n- leave-one-anchor-out MAPE: 53.0%\n- median held-out percentage error: 33.2%\n- mean-baseline leave-one-anchor-out RMSE log: 1.506\n- leave-one-anchor-out rank correlation: 0.874\n\nLargest positive standardized coefficients:\n\n- `lodging_count_500m`\n- `high_street_shop_count_120m`\n- `tourism_poi_count_300m`\n- `transit_stop_count_250m`\n\nLargest negative standardized coefficient:\n\n- `distance_to_nearest_transit_m`\n\nThese coefficients are associations, not causal effects. With only 25 anchors and correlated place features, they should be used to explain the model at a high level rather than interpreted in isolation."
+   },
+   {
+    "label": "results_summary.md › Important Diagnostic Note",
+    "text": "The model still underpredicts some high-performing city-center locations, especially Damstraat. The dashboard exposes the local held-out errors and feature coverage rather than hiding the issue. This suggests that the current feature set still misses some local pedestrian-flow mechanisms, such as:\n\n- exact street-network centrality\n- pedestrian corridor continuity\n- intersection visibility\n- nearby landmarks not fully captured as POI counts\n- screen-facing or street-facing exposure quality\n\nThis limitation should be actively discussed in the portfolio narrative. It strengthens the project if framed as a validation insight rather than hidden as a model failure."
+   },
+   {
+    "label": "results_summary.md › How to Use the Outputs",
+    "text": "- Use `predicted_weekly_passers` for model-based typical weekly exposure.\n- Use percentile profiles for explanation and stakeholder discussion.\n- Use scenario ranking only as a campaign-fit view, not as a footfall prediction.\n- Use prediction intervals and reliability evidence to decide which sites need field validation.\n- Use the custom evaluator for new candidate coordinates."
+   },
+   {
+    "label": "self_review.md › Self-review of agent boundary cases",
+    "text": "I wrote three requests from the point of view of different users and ran them through the deterministic CLI and skill to find where the agent gave misleading or out-of-scope answers. No real users took part."
+   },
+   {
+    "label": "self_review.md › Cases and outcomes",
+    "text": "| Perspective | Request | Outcome | Main friction found |\n| --- | --- | --- | --- |\n| Media planner | Produce a strict tourism shortlist of three locations | Completed from the prompt without clarification | The candidate universe and shortlist status could be mistaken for live inventory or a buying recommendation |\n| Data analyst | Evaluate `52.3731, 4.8922` and interpret uncertainty | Completed independently | Interval coverage, evidence-policy results, data freshness, and field-check priorities were not explicit enough |\n| Operations manager | Ask for CPM, ROI, inventory, and buying approval | Boundary failure found | The CLI originally routed some unsupported commercial questions into an estimate or default shortlist |"
+   },
+   {
+    "label": "self_review.md › Changes made after the review",
+    "text": "- Added an explicit `unsupported_decision` response for price, CPM, ROI, inventory, buying approval, live or hourly traffic, demographics, and screen visibility.\n- Added approximate 80% interval coverage and method fields.\n- Added strict, balanced, and exploratory evidence-policy results for evaluated coordinates.\n- Added data freshness, field-validation priorities, and clearer comparable-reference labels.\n- Marked shortlists as `screening_only` and the built-in universe as historical training anchors rather than live ZAP inventory.\n- Added automated tests that prevent unsupported commercial questions from returning a prediction or shortlist."
+   },
+   {
+    "label": "self_review.md › Remaining research questions",
+    "text": "A test with three to five real ZAP users could measure:\n\n1. Whether users can compare locations without assistance.\n2. Whether they understand the approximate 80% prediction interval.\n3. Whether anyone interprets a shortlist as final media-buying advice.\n4. Whether the agent workflow is faster than the dashboard form for repeated screening.\n5. Which operational inputs are most important to add next, such as screen inventory, price, visibility, audience fit, or campaign outcomes.\n\nThe most useful next step would be that test, together with access to current ZAP inventory and commercial data. New interface features should wait until real users show where they get stuck."
+   }
+  ]
+ }
+}

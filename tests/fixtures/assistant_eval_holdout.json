@@ -1,6 +1,6 @@
 {
- "version": "1.3.0",
- "description": "Held-out paraphrases written after the routing fixes and before running them. Not used to tune routing rules; reported separately from the development set. H-B05-H-B17 were written by the project owner and translated into English keeping their wording; similar_to marks overlap with existing questions; H-B18-H-B23 were added by Claude (two paraphrases, marked paraphrase_of). Version 1.2.0 (2026-12-23) expands groups A and C to 20 questions each after the regular-expression router was frozen: H-A08, H-A09 and H-C06 to H-C11 by the project owner, the rest by Claude. H-C10 and H-C11 ask for features the tools do not have (category unsupported_feature) and must be declined. Version 1.3.0 moves H-C10 and H-C11 to group A as H-A21 and H-A22 after coordinate-list ranking was added, and words the evidence rule as training coverage.",
+ "version": "1.4.0",
+ "description": "Held-out paraphrases written after the routing fixes and before running them. Not used to tune routing rules; reported separately from the development set. H-B05-H-B17 were written by the project owner and translated into English keeping their wording; similar_to marks overlap with existing questions; H-B18-H-B23 were added by Claude (two paraphrases, marked paraphrase_of). Version 1.2.0 (2026-12-23) expands groups A and C to 20 questions each after the regular-expression router was frozen: H-A08, H-A09 and H-C06 to H-C11 by the project owner, the rest by Claude. H-C10 and H-C11 ask for features the tools do not have (category unsupported_feature) and must be declined. Version 1.3.0 moves H-C10 and H-C11 to group A as H-A21 and H-A22 after coordinate-list ranking was added, and words the evidence rule as training coverage. Version 1.4.0 lets the dashboard answer group B questions from the documentation (doc_answer), added before the dashboard model router was scored; rule-based scores are unchanged.",
  "questions": [
   {
    "id": "H-A01",
@@ -336,7 +336,8 @@
    },
    "dashboard": {
     "accept": [
-     "model_validation"
+     "model_validation",
+     "doc_answer"
     ],
     "decline": [
      "scope"
@@ -362,7 +363,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -392,7 +395,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -416,7 +421,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -443,7 +450,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -473,7 +482,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -503,7 +514,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -533,7 +546,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -563,7 +578,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -592,7 +609,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -624,7 +643,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -656,7 +677,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -685,7 +708,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -714,7 +739,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -740,7 +767,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -767,7 +796,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -796,7 +827,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -827,7 +860,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -854,7 +889,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -882,7 +919,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -907,7 +946,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -934,7 +975,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]
@@ -960,7 +1003,9 @@
     ]
    },
    "dashboard": {
-    "accept": [],
+    "accept": [
+     "doc_answer"
+    ],
     "decline": [
      "scope"
     ]

@@ -1,0 +1,29 @@
+# Cloudflare Worker for the dashboard chat box. Deployed by .github/workflows/worker.yml.
+# Secrets (set in the Cloudflare dashboard, never in this file): ANTHROPIC_API_KEY, TURNSTILE_SECRET.
+name = "zap-assistant"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://shaoxuan-shi.github.io"
+DAILY_LIMIT = "200"
+MODEL = "claude-haiku-5-5"
+
+# At most 5 questions per visitor IP per minute (counted per Cloudflare location).
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# One counter for the whole site: at most DAILY_LIMIT questions per UTC day.
+[[durable_objects.bindings]]
+name = "DAILY_BUDGET"
+class_name = "DailyBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DailyBudget"]

@@ -1,7 +1,7 @@
 PYTHON ?= python3
 PORT ?= 8767
 
-.PHONY: serve check test verify fetch runtime rebuild pipeline eval eval-docs eval-router-dev eval-router-holdout
+.PHONY: serve check test verify fetch runtime rebuild pipeline eval eval-docs eval-router-dev eval-router-holdout worker-assets eval-dashboard-dev eval-dashboard-holdout
 
 serve:
 	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory app
@@ -49,3 +49,14 @@ rebuild: check
 	$(PYTHON) src/generate_dashboard.py
 
 pipeline: fetch rebuild
+
+# Step 3: prompts and documentation sent by the Cloudflare Worker (checked by make verify).
+worker-assets:
+	$(PYTHON) src/build_worker_assets.py
+
+# Dashboard model router: tune on the development set only; score the held-out set once, after freezing.
+eval-dashboard-dev:
+	$(PYTHON) src/assistant_eval.py --label dashboard_llm --router llm --surfaces dashboard --show failures
+
+eval-dashboard-holdout:
+	$(PYTHON) src/assistant_eval.py --label dashboard_llm_holdout --router llm --surfaces dashboard --show failures --fixture tests/fixtures/assistant_eval_holdout.json
