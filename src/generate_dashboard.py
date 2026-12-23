@@ -1690,7 +1690,7 @@ def main() -> None:
     }
     function isModelLevelQuestion(q) {
       if (!/\bmodel\b|\bmodel's\b/.test(q)) return null;
-      if (/\bthis (?:location|site|candidate|point|screen)\b|\bhere\b|\bcurrent location\b|\bselected location\b/.test(q)) return null;
+      if (/\b(?:this|selected|current) (?:location|site|candidate|point|screen|estimate|prediction)\b|\bhere\b/.test(q)) return null;
       if (/error|accura|rmse|mape|reliab|precis|\brank|trained|how many anchors|validat/.test(q)) return 'metrics';
       return 'method';
     }

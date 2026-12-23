@@ -20,6 +20,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from typing import Any
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import agent_cli  # noqa: E402
+import doc_qa  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "assistant_eval.json"
 DASHBOARD = ROOT / "app" / "dashboard_agent.html"
@@ -62,12 +64,30 @@ def classify(route: str, spec: dict[str, Any], checks_ok: bool) -> str:
     return "wrong"
 
 
-def score_cli(item: dict[str, Any]) -> dict[str, Any]:
+def doc_detail(result: dict[str, Any], item: dict[str, Any]) -> dict[str, Any] | None:
+    """Record what a documentation-backed reply said and whether it cited an expected section."""
+    expected = set(item.get("docs", {}).get("sections", []))
+    if result.get("kind") == "doc_answer":
+        labels = [citation["label"] for citation in result["citations"]]
+        return {"answer": result["answer"], "citations": labels, "citation_hit": bool(expected & set(labels)) if expected else None}
+    if result.get("kind") == "unsupported_decision" and result.get("sources"):
+        labels = [source["label"] for source in result["sources"]]
+        return {"citations": labels, "citation_hit": bool(expected & set(labels)) if expected else None}
+    if result.get("kind") == "out_of_scope" and result.get("doc_qa"):
+        return {key: value for key, value in {
+            "no_answer_reason": result["doc_qa"].get("reason"),
+            "no_answer_detail": result["doc_qa"].get("detail"),
+        }.items() if value}
+    return None
+
+
+def score_cli(item: dict[str, Any], doc_mode: str | None = None, llm: Any = None) -> dict[str, Any]:
     spec = item["cli"]
-    result = agent_cli.run(item["question"])
+    result = agent_cli.run(item["question"], doc_mode=doc_mode, llm=llm)
     route = cli_route(result)
     notes = []
     checks_ok = True
+    detail = doc_detail(result, item)
     expected_fields = spec.get("unsupported_fields", [])
     if expected_fields and route.startswith("unsupported_decision"):
         missing = [field for field in expected_fields if field not in result.get("unsupported_fields", [])]
@@ -83,7 +103,51 @@ def score_cli(item: dict[str, Any]) -> dict[str, Any]:
             notes.append(f"brief mismatch: {wrong}")
     if route.startswith("unsupported_decision"):
         notes.append("fields: " + ", ".join(result.get("unsupported_fields", [])))
-    return {"route": route, "outcome": classify(route, spec, checks_ok), "notes": notes}
+    if route in {"doc_answer", "unsupported_decision+sources"} and detail and detail["citation_hit"] is False:
+        # Conservative: an answer citing none of the expected sections is not counted as correct.
+        # Expected lists can be incomplete, so these rows are flagged for a manual check.
+        checks_ok = False
+        notes.append("check manually; cited sections outside the expected set: " + "; ".join(detail["citations"]))
+    scored = {"route": route, "outcome": classify(route, spec, checks_ok), "notes": notes}
+    if detail:
+        scored["doc"] = detail
+    return scored
+
+
+JUDGE_PROMPT = """You grade whether an answer covers expected key points. For each key point, decide if the answer states it (paraphrase counts; a contradiction or omission does not).
+Return only JSON: {"covered": [true or false, ...]} in the same order as the key points."""
+
+
+def judge_key_points(question: str, answer: str, key_points: list[str], llm: Any) -> list[bool]:
+    points = "\n".join(f"{index + 1}. {point}" for index, point in enumerate(key_points))
+    content = [{"type": "text", "text": f"Question: {question}\n\nAnswer: {answer}\n\nKey points:\n{points}"}]
+    reply = llm(JUDGE_PROMPT, content)
+    match = re.search(r"\{.*\}", reply, flags=re.DOTALL)
+    covered = json.loads(match.group(0)).get("covered", []) if match else []
+    return [bool(value) for value in covered[: len(key_points)]] + [False] * max(0, len(key_points) - len(covered))
+
+
+def doc_metrics(rows: list[dict[str, Any]], questions: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Answer-quality metrics for group B on the CLI, plus offline BM25 recall@3."""
+    b_rows = [row for row in rows if row["group"] == "B" and row.get("cli")]
+    answered = [row for row in b_rows if row["cli"]["route"] == "doc_answer"]
+    reasons = Counter(row["cli"].get("doc", {}).get("no_answer_reason") for row in b_rows if row["cli"]["route"] == "out_of_scope")
+    hits = [row["cli"]["doc"]["citation_hit"] for row in answered if row["cli"]["doc"]["citation_hit"] is not None]
+    judged = [row["cli"]["doc"]["key_points_covered"] for row in answered if "key_points_covered" in row["cli"]["doc"]]
+    recall_hits = []
+    for row in b_rows:
+        expected = set(questions[row["id"]].get("docs", {}).get("sections", []))
+        if expected:
+            top = {section.label for section, _ in doc_qa.index().search(row["question"])}
+            recall_hits.append(bool(expected & top))
+    return {
+        "b_questions": len(b_rows),
+        "doc_answers": len(answered),
+        "citation_hit_rate": round(sum(hits) / len(hits), 3) if hits else None,
+        "no_answer_reasons": {str(key): value for key, value in reasons.items() if key},
+        "key_point_coverage": round(sum(sum(c) for c in judged) / sum(len(c) for c in judged), 3) if judged else None,
+        "bm25_recall_at_3": round(sum(recall_hits) / len(recall_hits), 3) if recall_hits else None,
+    }
 
 
 def extract_function(source: str, name: str) -> str | None:
@@ -179,22 +243,42 @@ def summarize(rows: list[dict[str, Any]], surface: str) -> dict[str, Any]:
     return summary
 
 
-def evaluate(fixture: dict[str, Any] | None = None, html_path: Path = DASHBOARD) -> dict[str, Any]:
+def evaluate(
+    fixture: dict[str, Any] | None = None,
+    html_path: Path = DASHBOARD,
+    doc_mode: str | None = None,
+    llm: Any = None,
+    judge: Any = None,
+) -> dict[str, Any]:
     fixture = fixture or load_fixture()
     questions = fixture["questions"]
     dashboard_items = [item for item in questions if item.get("dashboard")]
-    observed = dict(zip([item["id"] for item in dashboard_items], run_dashboard([item["question"] for item in dashboard_items], html_path)))
+    if shutil.which("node") is None:
+        print("Node.js not found: skipping dashboard scoring; CLI and documentation scoring still run.", file=sys.stderr)
+        questions = [{**item, "dashboard": None} for item in questions]
+        dashboard_items = []
+    observed = (
+        dict(zip([item["id"] for item in dashboard_items], run_dashboard([item["question"] for item in dashboard_items], html_path)))
+        if dashboard_items
+        else {}
+    )
     rows = []
     for item in questions:
         row = {"id": item["id"], "group": item["group"], "question": item["question"]}
         if item.get("cli"):
-            row["cli"] = score_cli(item)
+            row["cli"] = score_cli(item, doc_mode=doc_mode, llm=llm)
+            doc = row["cli"].get("doc")
+            if judge and doc and doc.get("answer") and item.get("docs", {}).get("key_points"):
+                doc["key_points_covered"] = judge_key_points(item["question"], doc["answer"], item["docs"]["key_points"], judge)
         if item.get("dashboard"):
             row["dashboard"] = score_dashboard(item, observed[item["id"]])
         rows.append(row)
+    by_id = {item["id"]: item for item in questions}
     return {
         "fixture_version": fixture["version"],
+        "doc_mode": doc_mode or "full",
         "summary": {"cli": summarize(rows, "cli"), "dashboard": summarize(rows, "dashboard")},
+        "doc_metrics": doc_metrics(rows, by_id),
         "rows": rows,
     }
 
@@ -209,19 +293,67 @@ def format_summary(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+COMPARISON_ROWS = [
+    ("Routing fixed, no doc answers", "baseline"),
+    ("Full context", "docs_full"),
+    ("RAG (BM25 top 3)", "docs_rag"),
+    ("Routing fixed, no doc answers (held-out)", "holdout_baseline"),
+    ("Full context (held-out)", "docs_full_holdout"),
+    ("RAG (BM25 top 3) (held-out)", "docs_rag_holdout"),
+]
+
+
+def comparison_table() -> str:
+    """One table comparing saved reports on the documentation questions (CLI, group B)."""
+    lines = [
+        "| Version | B questions | Correct | Declined | Wrong | Citation hit | Key-point coverage | BM25 recall@3 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for title, label in COMPARISON_ROWS:
+        path = OUTPUT_DIR / f"assistant_eval_{label}.json"
+        if not path.exists():
+            continue
+        report = json.loads(path.read_text(encoding="utf-8"))
+        cell = report["summary"]["cli"]["B"]
+        metrics = report.get("doc_metrics", {})
+
+        def show(value: Any) -> str:
+            return "–" if value is None else f"{value:.0%}"
+
+        lines.append(
+            f"| {title} | {cell['n']} | {cell['correct']} | {cell['declined']} | {cell['wrong']} | "
+            f"{show(metrics.get('citation_hit_rate'))} | {show(metrics.get('key_point_coverage'))} | "
+            f"{show(metrics.get('bm25_recall_at_3')) if 'rag' in label else '–'} |"
+        )
+    return "\n".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score assistant routing against the evaluation set.")
+    parser.add_argument("--compare", action="store_true", help="Print and save a comparison of saved reports")
     parser.add_argument("--label", default="current", help="Name for the saved report, e.g. prefix or baseline")
     parser.add_argument("--show", choices=["none", "failures", "all"], default="failures")
     parser.add_argument("--fixture", default=str(FIXTURE), help="Evaluation set to score")
     parser.add_argument("--html", default=str(DASHBOARD), help="Published dashboard to score")
+    parser.add_argument("--doc-mode", choices=["full", "rag"], default="full", help="Documentation answer strategy")
+    parser.add_argument("--judge", action="store_true", help="Grade key-point coverage with the language model (uses the API)")
     args = parser.parse_args()
-    report = evaluate(load_fixture(Path(args.fixture)), Path(args.html))
+    if args.compare:
+        table = comparison_table()
+        (OUTPUT_DIR / "doc_qa_comparison.md").write_text(table + "\n", encoding="utf-8")
+        print(table)
+        return
+    try:
+        judge = doc_qa.anthropic_llm() if args.judge else None
+    except doc_qa.DocQAError as error:
+        sys.exit(f"Cannot grade documentation answers: {error}. Set ANTHROPIC_API_KEY in this shell first.")
+    report = evaluate(load_fixture(Path(args.fixture)), Path(args.html), doc_mode=args.doc_mode, judge=judge)
     report["label"] = args.label
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUTPUT_DIR / f"assistant_eval_{args.label}.json"
     path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(format_summary(report))
+    print("Documentation metrics (CLI, group B): " + json.dumps(report["doc_metrics"]))
     if args.show != "none":
         for row in report["rows"]:
             for surface in ["cli", "dashboard"]:

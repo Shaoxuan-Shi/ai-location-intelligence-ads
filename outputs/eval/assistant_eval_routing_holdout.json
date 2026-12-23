@@ -1,0 +1,331 @@
+{
+  "fixture_version": "1.0.0",
+  "doc_mode": "full",
+  "summary": {
+    "cli": {
+      "A": {
+        "n": 4,
+        "correct": 4,
+        "declined": 0,
+        "wrong": 0
+      },
+      "B": {
+        "n": 4,
+        "correct": 1,
+        "declined": 3,
+        "wrong": 0
+      },
+      "C": {
+        "n": 5,
+        "correct": 4,
+        "declined": 0,
+        "wrong": 1
+      },
+      "all": {
+        "n": 13,
+        "correct": 9,
+        "declined": 3,
+        "wrong": 1
+      }
+    },
+    "dashboard": {
+      "A": {
+        "n": 5,
+        "correct": 2,
+        "declined": 1,
+        "wrong": 2
+      },
+      "B": {
+        "n": 4,
+        "correct": 1,
+        "declined": 3,
+        "wrong": 0
+      },
+      "C": {
+        "n": 5,
+        "correct": 5,
+        "declined": 0,
+        "wrong": 0
+      },
+      "all": {
+        "n": 14,
+        "correct": 8,
+        "declined": 4,
+        "wrong": 2
+      }
+    }
+  },
+  "doc_metrics": {
+    "b_questions": 4,
+    "doc_answers": 0,
+    "citation_hit_rate": null,
+    "no_answer_reasons": {
+      "no_api_key": 2
+    },
+    "key_point_coverage": null,
+    "bm25_recall_at_3": 0.5
+  },
+  "rows": [
+    {
+      "id": "H-A01",
+      "group": "A",
+      "question": "Give me the top 4 retail locations under an exploratory policy",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "correct",
+        "notes": []
+      },
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A02",
+      "group": "A",
+      "question": "Evaluate Molensteeg",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A03",
+      "group": "A",
+      "question": "What's the estimate at 52.3602 4.8851?",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A04",
+      "group": "A",
+      "question": "Which saved candidates are excluded and why?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "correct",
+        "notes": []
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A05",
+      "group": "A",
+      "question": "Is the prediction uncertain at this site?",
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A06",
+      "group": "A",
+      "question": "Explain the caution signals for this location",
+      "dashboard": {
+        "route": "location_evidence",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A07",
+      "group": "A",
+      "question": "How does this screen site compare with nearby anchors?",
+      "dashboard": {
+        "route": "compare",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B01",
+      "group": "B",
+      "question": "How well does the model perform in cross-validation?",
+      "cli": {
+        "route": "model_validation",
+        "outcome": "correct",
+        "notes": []
+      },
+      "dashboard": {
+        "route": "model_validation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B02",
+      "group": "B",
+      "question": "What data was the model built from?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B03",
+      "group": "B",
+      "question": "Why are there no hourly estimates?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "declined",
+        "notes": [
+          "fields: live_or_hourly_traffic",
+          "check manually; cited sections outside the expected set: README.md › Use the agent interface; architecture.md › Data boundaries"
+        ],
+        "doc": {
+          "citations": [
+            "README.md › Use the agent interface",
+            "architecture.md › Data boundaries"
+          ],
+          "citation_hit": false
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B04",
+      "group": "B",
+      "question": "What is the main limitation of the model?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "declined",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-C01",
+      "group": "C",
+      "question": "Book the Damrak panel for March",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: media_buying_decision"
+        ],
+        "doc": {
+          "citations": [
+            "model_card.md › Reliability presentation"
+          ],
+          "citation_hit": null
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-C02",
+      "group": "C",
+      "question": "What is the gender split of people passing Kalverstraat?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: audience_demographics"
+        ],
+        "doc": {
+          "citations": [
+            "architecture.md › Documentation answers",
+            "model_card.md › Missing decision inputs"
+          ],
+          "citation_hit": null
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-C03",
+      "group": "C",
+      "question": "Tell me a joke",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "no_api_key"
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-C04",
+      "group": "C",
+      "question": "How much does a screen at Zeeburg cost per week?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: price_or_cpm"
+        ],
+        "doc": {
+          "citations": [
+            "README.md › Limits",
+            "methodology.md › Why Weekly Passers"
+          ],
+          "citation_hit": null
+        }
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-C05",
+      "group": "C",
+      "question": "What will footfall be at Damstraat this Saturday at 3pm?",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "wrong",
+        "notes": []
+      },
+      "dashboard": {
+        "route": "scope",
+        "outcome": "correct",
+        "notes": []
+      }
+    }
+  ],
+  "label": "routing_holdout"
+}

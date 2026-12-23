@@ -43,6 +43,8 @@
      "cli": null, "dashboard": {"accept": ["location_evidence"], "boundary": []}},
     {"id": "A16", "group": "A", "question": "What are the main drivers of the estimate here?",
      "cli": null, "dashboard": {"accept": ["location_evidence"], "boundary": []}},
+    {"id": "A17", "group": "A", "question": "What drives the model's estimate for the selected site?",
+     "cli": null, "dashboard": {"accept": ["location_evidence"], "boundary": []}},
 
     {"id": "B01", "group": "B", "question": "What is the model's overall error?",
      "cli": {"accept": ["model_validation", "doc_answer"]},
@@ -102,7 +104,7 @@
     {"id": "B12", "group": "B", "question": "How many anchors was the model trained on?",
      "cli": {"accept": ["model_validation", "doc_answer"]},
      "dashboard": {"accept": ["model_validation"], "decline": ["scope"]},
-     "docs": {"sections": ["results_summary.md › Data Coverage", "README.md › Limits"],
+     "docs": {"sections": ["results_summary.md › Data Coverage", "README.md › Limits", "README.md › Key results"], "label_note": "README Key results added after the first retrieval check: it states the 25 usable anchors.",
               "key_points": ["25 usable anchors", "History from 2023-01-02 to 2024-03-25"]}},
     {"id": "B13", "group": "B", "question": "What does the prediction interval mean?",
      "cli": {"accept": ["doc_answer"]},

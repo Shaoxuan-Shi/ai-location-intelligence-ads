@@ -11,12 +11,18 @@ sys.path.insert(0, str(ROOT / "src"))
 from agent_cli import find_anchor, run as run_agent_cli  # noqa: E402
 from assistant_eval import evaluate, run_dashboard  # noqa: E402
 from runtime_engine import load_runtime_bundle  # noqa: E402
+from doc_qa import DocQAError  # noqa: E402
 from shortlist import parse_campaign_brief  # noqa: E402
+
+
+def offline_llm(system: str, content: list[dict]) -> str:
+    """Behave as if the API were unreachable, so tests never use a real key."""
+    raise DocQAError("offline test")
 
 
 class CliRoutingTests(unittest.TestCase):
     def test_unrecognised_question_is_out_of_scope_not_a_shortlist(self) -> None:
-        result = run_agent_cli("What's the weather in Amsterdam today?")
+        result = run_agent_cli("What's the weather in Amsterdam today?", llm=offline_llm)
         self.assertEqual(result["kind"], "out_of_scope")
         self.assertNotIn("selected", result)
 
@@ -65,7 +71,7 @@ class DashboardRoutingTests(unittest.TestCase):
 
 class EvaluationGateTests(unittest.TestCase):
     def test_development_set_has_no_wrong_routes(self) -> None:
-        report = evaluate()
+        report = evaluate(llm=offline_llm)
         for surface in ["cli", "dashboard"]:
             self.assertEqual(report["summary"][surface]["all"]["wrong"], 0, surface)
 

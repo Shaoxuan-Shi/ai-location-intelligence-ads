@@ -115,7 +115,26 @@ python3 src/agent_cli.py --json "Build a strict tourism top 3 shortlist"
 
 These commands work from a fresh clone without downloading the raw-data cache. They return structured evidence for a bounded agent or skill; they do not call a language model.
 
-The CLI returns a structured `unsupported_decision` instead of a prediction for CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, or screen-visibility requests. Built-in shortlist examples use historical training anchors, not live ZAP inventory.
+The CLI returns a structured `unsupported_decision` instead of a prediction for CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, or screen-visibility requests, with the documentation sections that explain the limit. Requests it cannot route return `out_of_scope` instead of a default shortlist. Built-in shortlist examples use historical training anchors, not live ZAP inventory.
+
+### Ask about method and limits
+
+```bash
+export ANTHROPIC_API_KEY=...   # kept in your shell, never in the repository
+python3 src/agent_cli.py "Why was roadwork filtering not used in production?"
+python3 src/agent_cli.py --doc-mode rag "What are the model's largest failure cases?"
+```
+
+Questions that no deterministic tool handles are answered from the documentation by Claude Haiku, with section citations. `--doc-mode full` (default) places all documentation in the prompt; `rag` retrieves the top three sections with BM25 first. Every number in an answer must appear in a cited section or the answer is withheld. Location estimates, shortlists, and model metrics never come from the language model. Without a key, the CLI behaves as before and points to the relevant documents.
+
+### Evaluate the assistant
+
+```bash
+make eval        # routing for CLI and dashboard; offline, deterministic
+make eval-docs   # documentation answers in full and rag mode; uses the API (a few US cents)
+```
+
+The [results summary](docs/results_summary.md#assistant-evaluation) reports the scores, including a held-out set of paraphrases that was not used to tune the routing rules.
 
 ## Rebuild the model
 

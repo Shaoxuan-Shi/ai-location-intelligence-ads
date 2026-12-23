@@ -103,8 +103,25 @@ The agent cannot determine:
 
 Those outputs require additional data sources and cannot be inferred from the current weekly Crowdmonitor model.
 
+### CLI routing order
+
+`src/agent_cli.py` routes each request in a fixed order, and only the last step can call a language model:
+
+1. Unsupported decisions (price, CPM, ROI, inventory, buying, live or hourly traffic, demographics, screen visibility) return `unsupported_decision` with the documentation sections that explain the limit, chosen by BM25 without a model call.
+2. Coordinates return `location_evaluation`.
+3. A named training anchor returns `location_evaluation`.
+4. Model-level accuracy questions return `model_validation` from the bundled leave-one-anchor-out summary.
+5. Shortlist, ranking, and exclusion requests return `campaign_shortlist`.
+6. Anything else goes to documentation question answering. A grounded answer returns `doc_answer`; otherwise the request returns `out_of_scope`. Before this change, unrecognised requests fell through to a default shortlist.
+
+### Documentation answers
+
+`src/doc_qa.py` answers method and limitation questions from README and `docs/`, split into 61 sections labelled by file and heading. Claude Haiku receives either all sections (`full`, the default) or the three highest BM25 sections (`rag`), with the same instructions in both modes so they can be compared. The answer must cite section labels. A citation that was not in the prompt is dropped, and any number that does not appear in a cited section withholds the whole answer. The model never sees location features, coefficients, or shortlist rules as inputs to compute from, so it cannot produce an estimate.
+
+The API key is read from `ANTHROPIC_API_KEY` in the user's shell. Without it, or when the API fails, the CLI returns `out_of_scope` with a pointer to the documents; tests and `make eval` never call the API.
+
 ### Future language-model planner
 
-A language model may later replace the deterministic intent parser for more flexible phrasing and clarification questions. It should receive only the registered tool schemas and structured tool outputs. All numerical claims must remain grounded in deterministic tools, with user confirmation before any external or irreversible action.
+A language model may later replace the regular-expression intent parser for more flexible phrasing and clarification questions. The held-out evaluation shows why: new phrasings such as "top 4 retail locations" or "this Saturday at 3pm" still miss the patterns. The planner should receive only the registered tool schemas and structured tool outputs. All numerical claims must remain grounded in deterministic tools, with user confirmation before any external or irreversible action.
 
 The repository skill follows this boundary today: it calls `src/agent_cli.py --json`, treats the returned structure as the sole source for numerical claims, and does not copy model or shortlist logic into its instructions.

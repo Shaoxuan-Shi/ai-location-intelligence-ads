@@ -1,7 +1,7 @@
 PYTHON ?= python3
 PORT ?= 8767
 
-.PHONY: serve check test verify fetch runtime rebuild pipeline
+.PHONY: serve check test verify fetch runtime rebuild pipeline eval eval-docs
 
 serve:
 	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory app
@@ -13,6 +13,17 @@ test:
 	$(PYTHON) -m unittest discover -s tests -v
 
 verify: check test
+
+eval:
+	ZAP_DOC_QA_OFFLINE=1 $(PYTHON) src/assistant_eval.py --label routing
+	ZAP_DOC_QA_OFFLINE=1 $(PYTHON) src/assistant_eval.py --label routing_holdout --fixture tests/fixtures/assistant_eval_holdout.json
+
+eval-docs:
+	$(PYTHON) src/assistant_eval.py --label docs_full --doc-mode full --judge --show none
+	$(PYTHON) src/assistant_eval.py --label docs_rag --doc-mode rag --judge --show none
+	$(PYTHON) src/assistant_eval.py --label docs_full_holdout --doc-mode full --judge --show none --fixture tests/fixtures/assistant_eval_holdout.json
+	$(PYTHON) src/assistant_eval.py --label docs_rag_holdout --doc-mode rag --judge --show none --fixture tests/fixtures/assistant_eval_holdout.json
+	$(PYTHON) src/assistant_eval.py --compare
 
 fetch:
 	$(PYTHON) src/fetch_data.py

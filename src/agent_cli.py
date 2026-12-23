@@ -3,9 +3,11 @@ from __future__ import annotations
 import argparse
 from datetime import date
 import json
+import os
 import re
 from typing import Any
 
+from doc_qa import LLM, answer_question, related_sections
 from runtime_engine import evaluate_location, load_runtime_bundle
 from shortlist import build_shortlist, evidence_reasons, normalize_brief, parse_campaign_brief
 
@@ -34,7 +36,7 @@ SHORTLIST_PATTERN = (
     r"\b(?:recommend|shortlist|rank|ranking|top \d|top (?:one|two|three|four|five|six|seven|eight)"
     r"|best (?:candidates?|sites?|locations?)|excluded|exclusions?)\b"
 )
-LOCATION_REFERENCE_PATTERN = r"\bthis (?:location|site|candidate|point|screen)\b|\bhere\b"
+LOCATION_REFERENCE_PATTERN = r"\b(?:this|selected|current) (?:location|site|candidate|point|screen|estimate|prediction)\b|\bhere\b"
 MODEL_METRIC_PATTERN = r"error|accura|rmse|mape|reliab|precis|\brank|trained|how many anchors|validat"
 GENERIC_ANCHOR_TOKENS = {"direction", "neutral", "boulevard"}
 SUPPORTED_REQUESTS = [
@@ -42,7 +44,16 @@ SUPPORTED_REQUESTS = [
     "Evaluate a training anchor by name, e.g. 'Evaluate Damstraat'.",
     "Build a campaign shortlist, e.g. 'Build a strict tourism top 3 shortlist'.",
     "Report model-level validation, e.g. 'What is the model's overall error?'.",
+    "Answer questions about method and limits from the documentation (needs ANTHROPIC_API_KEY).",
 ]
+DOCUMENTATION_INDEX = [
+    "README.md: overview, key results, limits",
+    "docs/methodology.md: target, features, reliability evidence",
+    "docs/model_card.md: intended use, risks, missing decision inputs",
+    "docs/results_summary.md: model comparison, experiments, failure cases",
+    "docs/architecture.md: components, bounded agent, evidence rules",
+]
+DOC_QA_MODES = ("full", "rag")
 
 MISSING_INPUTS = {
     "media_buying_decision": ["price and contract terms", "inventory availability", "screen-level field validation"],
@@ -80,6 +91,7 @@ def unsupported_response(query: str, bundle: dict[str, Any]) -> dict[str, Any] |
             "Use a current pedestrian-count source for live or hourly traffic questions.",
         ],
         "runtime": bundle.get("runtime", {}),
+        "sources": related_sections(query, k=2),
     }
 
 
@@ -134,11 +146,28 @@ def model_validation_response(bundle: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def out_of_scope_response(bundle: dict[str, Any]) -> dict[str, Any]:
-    return {
+def out_of_scope_response(bundle: dict[str, Any], doc_result: dict[str, Any] | None = None) -> dict[str, Any]:
+    response = {
         "kind": "out_of_scope",
         "boundary": "This request is outside what the Amsterdam screening tools can answer; nothing was estimated.",
         "supported_requests": SUPPORTED_REQUESTS,
+        "documentation": DOCUMENTATION_INDEX,
+        "runtime": bundle.get("runtime", {}),
+    }
+    if doc_result is not None:
+        response["doc_qa"] = {key: doc_result[key] for key in ["mode", "reason", "detail"] if key in doc_result}
+    return response
+
+
+def doc_answer_response(result: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "doc_answer",
+        "answer": result["answer"],
+        "citations": result["citations"],
+        "mode": result["mode"],
+        "model": result["model"],
+        "grounding": result["grounding"],
+        "boundary": "Answer drawn only from the cited project documentation; it contains no new location estimate.",
         "runtime": bundle.get("runtime", {}),
     }
 
@@ -224,7 +253,13 @@ def evaluate_anchor(anchor: dict[str, Any], bundle: dict[str, Any]) -> dict[str,
     )
 
 
-def run(query: str, candidate_name: str = "CLI candidate") -> dict[str, Any]:
+def run(
+    query: str,
+    candidate_name: str = "CLI candidate",
+    doc_mode: str | None = None,
+    llm: LLM | None = None,
+) -> dict[str, Any]:
+    """Route a request: refusals, then deterministic tools, then documentation questions."""
     bundle = load_runtime_bundle()
     unsupported = unsupported_response(query, bundle)
     if unsupported:
@@ -242,7 +277,11 @@ def run(query: str, candidate_name: str = "CLI candidate") -> dict[str, Any]:
     if is_model_level_question(query):
         return model_validation_response(bundle)
     if not asks_for_shortlist:
-        return out_of_scope_response(bundle)
+        mode = doc_mode or os.environ.get("ZAP_DOC_QA_MODE", "full")
+        doc_result = answer_question(query, mode=mode, llm=llm)
+        if doc_result["status"] == "answered":
+            return doc_answer_response(doc_result, bundle)
+        return out_of_scope_response(bundle, doc_result)
 
     candidates = [evaluate_anchor(item, bundle) for item in bundle["anchors"]]
     brief = parse_campaign_brief(query)
@@ -274,6 +313,12 @@ def print_human(result: dict[str, Any]) -> None:
         print(result["boundary"])
         print("Unsupported fields: " + ", ".join(result["unsupported_fields"]))
         print("Missing inputs: " + "; ".join(result["missing_inputs"]))
+        for source in result.get("sources", []):
+            print(f"See: {source['label']}")
+        return
+    if result["kind"] == "doc_answer":
+        print(result["answer"])
+        print("Sources: " + "; ".join(citation["label"] for citation in result["citations"]))
         return
     if result["kind"] == "model_validation":
         print(f"Model-level validation across {result['anchor_count']} training anchors:")
@@ -286,6 +331,14 @@ def print_human(result: dict[str, Any]) -> None:
         print("Supported requests:")
         for line in result["supported_requests"]:
             print(f"- {line}")
+        reason = result.get("doc_qa", {}).get("reason")
+        if reason == "no_api_key":
+            print("Documentation answers are off: set ANTHROPIC_API_KEY to enable them.")
+        elif reason == "api_error":
+            print("Documentation answers are unavailable right now (API error).")
+        elif reason == "ungrounded":
+            print("A draft answer was withheld because it was not fully supported by the documentation.")
+        print("Documentation: " + "; ".join(result["documentation"]))
         return
     if result["kind"] == "location_evaluation":
         row = result["candidate"]
@@ -319,9 +372,15 @@ def main() -> None:
     parser.add_argument("query", nargs="*", help="Location question or campaign shortlist request")
     parser.add_argument("--json", action="store_true", help="Return structured JSON")
     parser.add_argument("--name", default="CLI candidate", help="Label for a coordinate evaluation")
+    parser.add_argument(
+        "--doc-mode",
+        choices=DOC_QA_MODES,
+        default=None,
+        help="Documentation questions: 'full' puts all docs in the prompt (default), 'rag' retrieves the top 3 sections",
+    )
     args = parser.parse_args()
     query = " ".join(args.query) or "Recommend a balanced top 5 exposure shortlist"
-    result = run(query, candidate_name=args.name)
+    result = run(query, candidate_name=args.name, doc_mode=args.doc_mode)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:

@@ -36,7 +36,23 @@ The response has `kind=campaign_shortlist`, `decision_status=screening_only`, a 
 
 ### Handle unsupported decisions
 
-CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, and screen-visibility requests return `kind=unsupported_decision`. Report `unsupported_fields`, `missing_inputs`, and `allowed_next_steps`. Do not add a prediction or shortlist to that response.
+CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, and screen-visibility requests return `kind=unsupported_decision`. Report `unsupported_fields`, `missing_inputs`, and `allowed_next_steps`, and point to the documentation listed in `sources` (each with `label` and `excerpt`). Do not add a prediction or shortlist to that response.
+
+### Report model-level validation
+
+```bash
+python3 src/agent_cli.py --json "What is the model's overall error?"
+```
+
+The response has `kind=model_validation`, `anchor_count`, and `metrics` (the bundled leave-one-anchor-out summary with `metric`, `value`, `detail`). Quote these values; they describe the model, not a specific location.
+
+### Answer documentation questions
+
+Questions about method, features, experiments, or limits return `kind=doc_answer` when `ANTHROPIC_API_KEY` is set: `answer`, `citations` (section `label` and `excerpt`), `mode` (`full` or `rag`), `model`, and `grounding`. Repeat the answer with its citations; do not add numbers that are not in it. The answer is drawn from documentation only and is never a location estimate.
+
+### Handle out-of-scope requests
+
+Requests no tool handles, and documentation questions that cannot be answered with grounding, return `kind=out_of_scope` with `supported_requests` and `documentation`. `doc_qa.reason` explains why no documentation answer was given: `no_api_key`, `api_error`, `not_in_docs`, or `ungrounded`. Do not substitute a shortlist or estimate.
 
 ## Selection rules
 
