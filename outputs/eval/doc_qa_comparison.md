@@ -1,8 +1,8 @@
 | Version | B questions | Correct | Declined | Wrong | Citation hit | Key-point coverage | BM25 recall@3 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Routing fixed, no doc answers | 15 | 3 | 12 | 0 | – | – | – |
-| Full context | 15 | 14 | 1 | 0 | 100% | 100% | – |
-| RAG (BM25 top 3) | 15 | 12 | 3 | 0 | 100% | 82% | 73% |
-| Routing fixed, no doc answers (held-out) | 4 | 1 | 3 | 0 | – | – | – |
-| Full context (held-out) | 4 | 2 | 2 | 0 | 100% | 100% | – |
-| RAG (BM25 top 3) (held-out) | 4 | 1 | 2 | 1 | 0% | 50% | 50% |
+| No documentation answers | 47 | 6 | 40 | 1 | – | – | – |
+| Full context | 47 | 44 | 2 | 1 | 100% | 96% | – |
+| RAG (BM25 top 3) | 47 | 31 | 14 | 2 | 96% | 88% | 70% |
+| No documentation answers (held-out) | 23 | 1 | 20 | 2 | – | – | – |
+| Full context (held-out) | 23 | 20 | 1 | 2 | 100% | 100% | – |
+| RAG (BM25 top 3) (held-out) | 23 | 7 | 7 | 9 | 46% | 47% | 48% |

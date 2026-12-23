@@ -144,39 +144,4 @@ This limitation should be actively discussed in the portfolio narrative. It stre
 
 ## Assistant Evaluation
 
-The assistant is scored on an English evaluation set with three groups: A, existing tool requests that must not regress; B, questions about method, results, and limits; C, out-of-scope or unsupported requests that must be declined. Each answer is counted as correct, declined (an honest refusal or scope message), or wrong (the wrong tool answered, or a false data-boundary warning was shown). The CLI is scored in-process; the dashboard is scored by running the published planner functions in Node. See `tests/fixtures/assistant_eval.json` and `src/assistant_eval.py`.
-
-### Routing fixes
-
-| Surface | Set | Questions | Wrong before | Wrong after | Correct before | Correct after |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| CLI | Development | 34 | 20 | 0 | 12 | 22 |
-| Dashboard | Development | 37 | 8 | 0 | 18 | 25 |
-| CLI | Held-out | 13 | 7 | 1 | 6 | 9 |
-| Dashboard | Held-out | 14 | 2 | 2 | 7 | 8 |
-
-Before the fix, the CLI answered any request it did not recognise with a default shortlist, including "What's the weather in Amsterdam today?" and every methodology question. In the dashboard, ordinary words triggered false boundary warnings: "percentage" and "average" matched the demographics pattern `age`, and "billboard" or "screen" matched screen visibility.
-
-The development set was written alongside the fixes, so its after-fix scores are optimistic. The held-out set of 16 new phrasings was written after the fixes and was not used to tune them. It still exposes three misses: the dashboard does not recognise "top 4 retail locations" as a shortlist request or "compare with nearby anchors" as a location question, and the CLI evaluates "this Saturday at 3pm" as a weekly estimate instead of declining. Pattern matching can be patched case by case but does not generalise to new phrasing; this is the motivation for a language-model planner, which remains future work.
-
-### Documentation answers: full context versus RAG
-
-Questions that no tool handles are answered from the documentation (61 sections, about 4,500 words), either with all sections in the prompt or with the top three BM25 sections. Both modes use the same instructions and the same grounding checks. On the development questions, BM25 places an expected section in its top three for 73% of group B (11 of 15); on the held-out questions, 50% (2 of 4).
-
-| Version | Group B questions | Correct | Declined | Wrong | Cited an expected section | Key-point coverage |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Routing fixed, no documentation answers | 15 | 3 | 12 | 0 | – | – |
-| Full context | 15 | 14 | 1 | 0 | 100% | 100% |
-| RAG, BM25 top 3 | 15 | 12 | 3 | 0 | 100% | 82% |
-| Full context, held-out | 4 | 2 | 2 | 0 | 100% | 100% |
-| RAG, BM25 top 3, held-out | 4 | 1 | 2 | 1 | 0% | 50% |
-
-Run on 20 December 2026 with Claude Haiku 5.5; reports are in `outputs/eval/assistant_eval_docs_*.json`. "Correct" counts answers from the validation tool, refusals that cite the right documentation, and documentation answers that cite an expected section. Key-point coverage is the share of expected points a documentation answer states, graded by the same model.
-
-Full context answered 14 of 15 development questions, and every documentation answer cited an expected section and covered its key points. RAG answered 12. Its three refusals (largest failure cases, input features, meaning of the prediction interval) all happened because BM25 did not retrieve the section that holds the answer; the model then said the answer was not in its context instead of guessing. On a fourth question, what to check on site, RAG retrieved a neighbouring section and covered one of three key points. Neither mode stated a number that was missing from its cited sections, and the grounding check withheld no answer.
-
-On the held-out questions, the RAG answer to "What is the main limitation of the model?" is scored wrong because it cites none of the expected sections. Read manually, it describes a real limitation (underprediction at Damstraat) but misses the ones the README lists first (the small anchor set and proxy features): incomplete rather than false.
-
-At this documentation size, about 4,500 words, full context is the better design: every RAG loss traces to a retrieval miss (BM25 recall@3 of 73% on development questions), while the extra cost of sending all sections is a fraction of a US cent per question. Full context remains the default. Retrieval becomes worth it when the corpus outgrows the prompt, for example with field-visit notes, and its recall would need to improve first.
-
-Caveats: the sets are small (15 development and 4 held-out questions); the grader is the same model family as the answerer; and three requests ended in an API error and were counted as declined (B13 in the full-context run, H-B04 in the held-out full-context run, H-B02 in the held-out RAG run). The cause was not recorded; after this run the client retries once on overload and connection errors, detects replies cut off at the token limit, and the report records the error detail. The evaluation sections of this file are excluded from the documentation the assistant answers from.
+The bounded assistant is evaluated separately in [assistant_evaluation.md](assistant_evaluation.md). In brief: repairing the request router removed all wrong routes on the development questions for existing features and refusals; for questions about the documentation, giving Claude Haiku 5.5 the full documentation answered 20 of 23 held-out questions, against 7 for retrieval of the top three sections (RAG), and produced no wrong documentation answer.

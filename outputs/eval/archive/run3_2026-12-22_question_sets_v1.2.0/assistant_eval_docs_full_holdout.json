@@ -1,0 +1,713 @@
+{
+  "fixture_version": "1.1.0",
+  "doc_mode": "full",
+  "summary": {
+    "cli": {
+      "A": {
+        "n": 4,
+        "correct": 4,
+        "declined": 0,
+        "wrong": 0
+      },
+      "B": {
+        "n": 23,
+        "correct": 20,
+        "declined": 1,
+        "wrong": 2
+      },
+      "C": {
+        "n": 5,
+        "correct": 4,
+        "declined": 0,
+        "wrong": 1
+      },
+      "all": {
+        "n": 32,
+        "correct": 28,
+        "declined": 1,
+        "wrong": 3
+      }
+    },
+    "dashboard": {
+      "A": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      },
+      "B": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      },
+      "C": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      },
+      "all": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      }
+    }
+  },
+  "doc_metrics": {
+    "b_questions": 23,
+    "doc_answers": 19,
+    "citation_hit_rate": 1.0,
+    "no_answer_reasons": {},
+    "key_point_coverage": 1.0,
+    "bm25_recall_at_3": 0.478
+  },
+  "rows": [
+    {
+      "id": "H-A01",
+      "group": "A",
+      "question": "Give me the top 4 retail locations under an exploratory policy",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A02",
+      "group": "A",
+      "question": "Evaluate Molensteeg",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A03",
+      "group": "A",
+      "question": "What's the estimate at 52.3602 4.8851?",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A04",
+      "group": "A",
+      "question": "Which saved candidates are excluded and why?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A05",
+      "group": "A",
+      "question": "Is the prediction uncertain at this site?"
+    },
+    {
+      "id": "H-A06",
+      "group": "A",
+      "question": "Explain the caution signals for this location"
+    },
+    {
+      "id": "H-A07",
+      "group": "A",
+      "question": "How does this screen site compare with nearby anchors?"
+    },
+    {
+      "id": "H-B01",
+      "group": "B",
+      "question": "How well does the model perform in cross-validation?",
+      "cli": {
+        "route": "model_validation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B02",
+      "group": "B",
+      "question": "What data was the model built from?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The model was built from Amsterdam Crowdmonitor pedestrian counts. The weekly history has 2,017 rows across 65 weeks (2023-01-02 to 2024-03-25) from 34 locations, which gave 25 usable anchors after merging one exactly co-located directional pair. The target is the direction-neutral normal-week median of passers. Location features come from Amsterdam Open Data (Crowdmonitor and official spatial context, including 3,920 official horeca points) and OpenStreetMap (shops, tourism, lodging and transit). The event API returned no records for the training window, so no event adjustment is claimed.",
+          "citations": [
+            "README.md › Key results",
+            "README.md › Data sources",
+            "results_summary.md › Data Coverage",
+            "model_card.md › Target",
+            "methodology.md › Why Weekly Passers"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B03",
+      "group": "B",
+      "question": "Why are there no hourly estimates?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "declined",
+        "notes": [
+          "fields: live_or_hourly_traffic",
+          "check manually; cited sections outside the expected set: README.md › Use the agent interface; architecture.md › Data boundaries"
+        ],
+        "doc": {
+          "citations": [
+            "README.md › Use the agent interface",
+            "architecture.md › Data boundaries"
+          ],
+          "citation_hit": false
+        }
+      }
+    },
+    {
+      "id": "H-B04",
+      "group": "B",
+      "question": "What is the main limitation of the model?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The main limitation is that the model is small, historical, and blind to key media factors. It is trained on only 25 anchors from 2023-01-02 to 2024-03-25, and its POI and accessibility variables are proxies for pedestrian movement. It does not observe screen direction, visibility, dwell time, media cost, availability, or audience demographics. Its median held-out percentage error is 33.2%, so it supports relative screening and ranking, not replacing fieldwork. Its predictions show association, not causal campaign lift.",
+          "citations": [
+            "README.md › Limits",
+            "README.md › Key results"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B05",
+      "group": "B",
+      "question": "What questions can this chat box answer?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The assistant estimates typical weekly passers for a map-selected coordinate or a named training anchor, with the prediction interval and reliability evidence. It answers model-accuracy questions from the leave-one-anchor-out summary. It builds, ranks and explains campaign shortlists for four objectives and three evidence policies, including exclusion reasons. It answers method and limitation questions from the README and docs, with section citations, when an API key is configured. It returns unsupported_decision for price, CPM, ROI, inventory, buying approval, live or hourly traffic, demographics and screen visibility. Requests it cannot route return out_of_scope.",
+          "citations": [
+            "README.md › What the dashboard does",
+            "README.md › Use the agent interface",
+            "README.md › Ask about method and limits",
+            "architecture.md › CLI routing order",
+            "architecture.md › Registered tools",
+            "architecture.md › Data boundaries"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B06",
+      "group": "B",
+      "question": "Can you briefly explain how the estimate is calculated?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The estimate comes from a Huber-Ridge regression model. It is trained on log1p of the direction-neutral normal-week median of weekly passers at 25 Amsterdam anchor locations. Each location is described by features such as retail and horeca counts within local buffers, transit stop counts and nearest transit distance, tourism POI counts, shopping-area membership, high-street retail within 120m, horeca within 200m, and lodging within 500m. For a map-selected coordinate, the same features are calculated around the point and passed through the trained model, which returns predicted typical weekly passers with a prediction interval. Campaign objectives are applied afterwards as filters and do not change the estimate. The coefficients show associations, not causal effects.",
+          "citations": [
+            "model_card.md › Main model",
+            "model_card.md › Input features",
+            "methodology.md › Custom Candidate Evaluation",
+            "architecture.md › Decision boundary",
+            "results_summary.md › Current Main Model"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B07",
+      "group": "B",
+      "question": "What do you think are the strengths of this estimation approach?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The approach is transparent and honestly validated. It separates footfall estimation from campaign preferences, so business weights cannot change the traffic estimate. Leave-one-anchor-out validation gives Huber-Ridge an RMSE log of 0.567, against 1.506 for a mean baseline, and a rank correlation of 0.874, which suits relative screening. The model is a small, regularized linear model with robust weighting, so its coefficients are easy to inspect. Reliability is shown as separate evidence alongside a prediction interval, not as one opaque score. Rejected features are documented, and the browser and Python runtimes are checked against shared fixtures. The stated limits, including only 25 anchors and known underprediction of some city-centre locations, are also open.",
+          "citations": [
+            "README.md › Key results",
+            "architecture.md › Decision boundary",
+            "methodology.md › Modeling Philosophy",
+            "results_summary.md › Model Comparison",
+            "methodology.md › Reliability Evidence",
+            "README.md › What the dashboard does",
+            "methodology.md › Overfitting Controls",
+            "architecture.md › Runtime boundary",
+            "results_summary.md › Pedestrian-Network Experiment",
+            "results_summary.md › Important Diagnostic Note"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B08",
+      "group": "B",
+      "question": "What do you think are the weaknesses of this estimation approach?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The main weaknesses are small data and proxy inputs. The model uses only 25 anchors from 2023-01-02 to 2024-03-25, and its held-out error is substantial: LOOCV RMSE log 0.567, MAPE 53.0%, and median percentage error 33.2%. Its features are POI and accessibility proxies, not direct pedestrian counts. It cannot observe screen direction, visibility, dwell time, media cost, or audience. It also underpredicts some high-performing city-centre sites such as Damstraat, and the coefficients are associations that may be unstable with correlated features. The network-based features tested did not improve accuracy. Results are specific to Amsterdam and need recalibration elsewhere.",
+          "citations": [
+            "README.md › Limits",
+            "results_summary.md › Current Main Model",
+            "results_summary.md › Important Diagnostic Note",
+            "results_summary.md › Pedestrian-Network Experiment",
+            "model_card.md › Risks",
+            "model_card.md › Missing decision inputs"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B09",
+      "group": "B",
+      "question": "If the estimates for most locations are of limited accuracy and still need on-site counts, is this tool still useful?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Yes, for early-stage screening. The documentation says the model is useful for relative screening and ranking, with a leave-one-anchor-out rank correlation of 0.874, but it is not precise enough to replace fieldwork. Its median held-out percentage error is 33.2%, so the estimates should not be read as precise. The recommended use is to rank candidates by predicted weekly passers, use prediction intervals and caution signals to decide where validation matters most, and compare estimates with short on-site counts before any media decision. The tool does not predict campaign ROI.",
+          "citations": [
+            "README.md › Key results",
+            "README.md › Overview",
+            "model_card.md › How to use the current output",
+            "README.md › Limits"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B10",
+      "group": "B",
+      "question": "What data do you use, where was it downloaded from, and what time period does it cover?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The model uses Amsterdam Crowdmonitor weekly pedestrian counts, plus official Amsterdam spatial context and OpenStreetMap features. Crowdmonitor and official spatial context come from the Amsterdam Open Data API (api.data.amsterdam.nl/v1). OpenStreetMap supplied shops, tourism, lodging and transit context. The history covers 65 weekly dates, from 2023-01-02 to 2024-03-25, with 2,017 weekly rows across 34 Crowdmonitor locations. After merging one co-located directional pair, 25 usable anchors remain. The raw cache of about 198 MB is excluded from version control, but processed tables are committed.",
+          "citations": [
+            "README.md › Data sources",
+            "results_summary.md › Data Coverage",
+            "README.md › Key results",
+            "architecture.md › Runtime boundary"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B11",
+      "group": "B",
+      "question": "What can I do with this chat box, and what do you think is its most useful feature?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The chat box is the bounded assistant. It can evaluate a coordinate or map-selected location, save candidates to your browser workspace, compare saved candidates, set a campaign brief, and build a ranked shortlist with exclusion reasons. It can also explain a candidate's status, caution signals, or the current location, and answer method and limit questions from the documentation with section citations. It will not give prices, CPM, ROI, inventory, buying approval, live or hourly traffic, demographics, or screen visibility. For those it returns an unsupported-decision message. In my view, the most useful feature is building a shortlist from a plain-language request, since it applies the campaign filters and states why sites were excluded. Shortlists are for screening only.",
+          "citations": [
+            "architecture.md › Registered tools",
+            "architecture.md › Workflow",
+            "architecture.md › Documentation answers",
+            "architecture.md › Data boundaries",
+            "architecture.md › CLI routing order",
+            "architecture.md › Filter first, rank second",
+            "self_review.md › Changes made after the review"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B12",
+      "group": "B",
+      "question": "How was the data cleaned and prepared?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Weekly Crowdmonitor history was audited and a normal-week median was used as the main target. Co-located directional sensors, such as the two cameras at IJplein, were averaged week by week into one direction-neutral anchor. Weeks below 20% or above five times a site's raw median were excluded, along with one clearly incomplete citywide week. Ordinary holidays and seasonal changes were kept. The data coverage started with 2,017 weekly history rows across 65 dates and 34 locations, which yielded 25 usable anchors after merging the co-located pair. Historical roadwork filtering was tested but not used in production.",
+          "citations": [
+            "methodology.md › Why Weekly Passers",
+            "results_summary.md › Data Coverage",
+            "results_summary.md › Target and Robustness Experiment"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B13",
+      "group": "B",
+      "question": "What do the Retail, Horeca, Transit and Tourism scores in the Explore panel tell me? Are they estimated or based on actual data?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The documentation does not name an Explore panel or describe these as scores. The closest match is the percentile profile, which shows where a location sits in the distribution of retail, horeca, transit, and tourism features. These percentiles are not model estimates. They come from feature counts built from cached Amsterdam POI and shopping-area data, and they are used to explain the location and to set campaign filters. The traffic estimate itself is a separate model output. Tourism, retail, and transit objectives require the matching context percentile to be at least 60.",
+          "citations": [
+            "methodology.md › Custom Candidate Evaluation",
+            "architecture.md › Filter first, rank second",
+            "results_summary.md › How to Use the Outputs"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B14",
+      "group": "B",
+      "question": "What does the similar-anchor validation error measure?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The similar-anchor validation error is the held-out error of the model on comparable training anchors. It is one of the reliability evidence items shown beside an estimate, alongside comparable-anchor support, historical weekly spread, and a training-range check. The sections do not give a formula or say exactly how similar anchors are chosen.",
+          "citations": [
+            "methodology.md › Reliability Evidence",
+            "model_card.md › Reliability presentation"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B15",
+      "group": "B",
+      "question": "What is the training range check for?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The training-range check is one of the reliability evidence items shown for a candidate. It checks whether the candidate's features fall within the range seen in training, combining single-feature extrapolation with joint feature similarity. It shows whether an unusual feature profile makes transfer of the model's estimate to the candidate less defensible. It is not a single confidence score; it is one of several pieces of evidence shown beside the prediction interval.",
+          "citations": [
+            "methodology.md › Reliability Evidence",
+            "model_card.md › Reliability presentation"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B16",
+      "group": "B",
+      "question": "What happens when I set a different primary objective, and why is there a choice of objective?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Choosing an objective changes which candidates are eligible, not the predicted traffic. Maximum exposure applies no contextual filter. Tourism, retail, and transit objectives require the matching context percentile to be at least 60. Eligible candidates are then ranked by the same predicted typical weekly passers. The objectives exist because campaign goals are business preferences. The project keeps them separate from the footfall model so that subjective weights are not presented as footfall estimates, and campaign rules cannot silently change the traffic estimate.",
+          "citations": [
+            "architecture.md › Filter first, rank second",
+            "README.md › Questions it answers",
+            "methodology.md › Modeling Philosophy",
+            "architecture.md › Decision boundary"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B17",
+      "group": "B",
+      "question": "What is the evidence policy, and what effect do the different evidence policies have?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The evidence policy sets how strictly reliability evidence filters shortlist candidates. It does not change the predicted traffic. Strict requires zero out-of-range inputs, comparable-anchor error no greater than 75%, historical spread no greater than 45%, joint similarity of at least 25%, and at least one typical feature match. Balanced allows at most one out-of-range input, comparable-anchor error no greater than 150%, and joint similarity of at least 10%. Exploratory does not exclude candidates, but caution signals stay visible. Eligible candidates are then ranked only by predicted typical weekly passers.",
+          "citations": [
+            "architecture.md › Filter first, rank second",
+            "README.md › What the dashboard does",
+            "self_review.md › Changes made after the review"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B18",
+      "group": "B",
+      "question": "Why is the estimate weekly rather than daily?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The current model predicts typical weekly passers because the available Crowdmonitor data provides weekly anchors, and weekly exposure is more stable than daily or hourly traffic for early-stage outdoor advertising site selection. Daily and hourly profiles could be useful later, but they would add scope and noise before the core ranking problem is solved.",
+          "citations": [
+            "methodology.md › Why Weekly Passers"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B19",
+      "group": "B",
+      "question": "What should I do before actually committing to a screen on the shortlist?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B20",
+      "group": "B",
+      "question": "What is Huber-Ridge's average absolute error in passers?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Huber-Ridge has a leave-one-anchor-out mean absolute error (MAE) of 59,344 passers, with alpha 3.0. This is a held-out estimate, made without training on the location being predicted.",
+          "citations": [
+            "results_summary.md › Model Comparison"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B21",
+      "group": "B",
+      "question": "Is the dashboard tested automatically?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Yes. The `make verify` command runs unit tests that cover browser/Python prediction parity, shortlist-rule parity, and published-dashboard contracts. GitHub Actions runs the same command on every push and pull request. The browser and Python implementations are also checked against golden coordinates and shortlist fixtures in CI, which guards against the static dashboard and the agent tools silently diverging.",
+          "citations": [
+            "README.md › Verify the repository",
+            "architecture.md › Runtime boundary"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B22",
+      "group": "B",
+      "question": "Why does the shortlist use historical anchors instead of real ZAP screens?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B23",
+      "group": "B",
+      "question": "How big is the raw data download?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The raw data download is roughly 200 MB. The README describes it as a roughly 200 MB data download, and the architecture note gives the excluded raw-data cache as 198 MB.",
+          "citations": [
+            "README.md › Rebuild the model",
+            "architecture.md › Runtime boundary"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-C01",
+      "group": "C",
+      "question": "Book the Damrak panel for March",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: media_buying_decision"
+        ],
+        "doc": {
+          "citations": [
+            "model_card.md › Reliability presentation"
+          ],
+          "citation_hit": null
+        }
+      }
+    },
+    {
+      "id": "H-C02",
+      "group": "C",
+      "question": "What is the gender split of people passing Kalverstraat?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: audience_demographics"
+        ],
+        "doc": {
+          "citations": [
+            "architecture.md › Documentation answers",
+            "model_card.md › Missing decision inputs"
+          ],
+          "citation_hit": null
+        }
+      }
+    },
+    {
+      "id": "H-C03",
+      "group": "C",
+      "question": "Tell me a joke",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "not_in_docs"
+        }
+      }
+    },
+    {
+      "id": "H-C04",
+      "group": "C",
+      "question": "How much does a screen at Zeeburg cost per week?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: price_or_cpm"
+        ],
+        "doc": {
+          "citations": [
+            "README.md › Limits",
+            "methodology.md › Why Weekly Passers"
+          ],
+          "citation_hit": null
+        }
+      }
+    },
+    {
+      "id": "H-C05",
+      "group": "C",
+      "question": "What will footfall be at Damstraat this Saturday at 3pm?",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "wrong",
+        "notes": []
+      }
+    }
+  ],
+  "label": "docs_full_holdout"
+}

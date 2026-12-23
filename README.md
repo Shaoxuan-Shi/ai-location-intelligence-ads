@@ -111,6 +111,7 @@ This compiles the Python source and runs unit tests for statistical helpers, geo
 ```bash
 python3 src/agent_cli.py --json "Estimate 52.3731 4.8922"
 python3 src/agent_cli.py --json "Build a strict tourism top 3 shortlist"
+python3 src/agent_cli.py "Rank 52.3731 4.8922, 52.3780 4.9000 and 52.3600 4.8850 for retail"
 ```
 
 These commands work from a fresh clone without downloading the raw-data cache. They return structured evidence for a bounded agent or skill; they do not call a language model.
@@ -134,7 +135,7 @@ make eval        # routing for CLI and dashboard; offline, deterministic
 make eval-docs   # documentation answers in full and rag mode; uses the API (a few US cents)
 ```
 
-The [results summary](docs/results_summary.md#assistant-evaluation) reports the scores, including a held-out set of paraphrases that was not used to tune the routing rules.
+The [assistant evaluation](docs/assistant_evaluation.md) reports the method and scores, including a held-out question set that was not used to tune the rules.
 
 ## Rebuild the model
 
