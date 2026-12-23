@@ -8,6 +8,14 @@ Use `src/runtime_engine.py` for location evaluation and `src/shortlist.py` for c
 
 ## Supported requests
 
+### Rank a list of coordinates
+
+```bash
+python3 src/agent_cli.py --json "Rank 52.3731 4.8922, 52.3780 4.9000 and 52.3600 4.8850 for retail with strict evidence"
+```
+
+Two or more coordinates return `kind=candidate_ranking`: `ranked` (each with `rank`, `tier`, and the candidate fields), `excluded` (with `reasons`), `outside_supported_area`, and `truncated` beyond 12 points. Candidates sharing a `tier` cannot be told apart; report them as a group, not as a strict order. The ranking is for screening, not a media-buying decision.
+
 ### Evaluate a coordinate
 
 ```bash
@@ -62,8 +70,8 @@ Requests no tool handles, and documentation questions that cannot be answered wi
 
 - `exposure`: no contextual eligibility filter.
 - `tourism`, `retail`, or `transit`: matching context percentile must be at least 60.
-- `strict`: zero out-of-range inputs, similar-anchor error at most 75%, historical spread at most 45%, joint similarity at least 25%, and at least one typical feature match.
-- `balanced`: at most one out-of-range input, similar-anchor error at most 150%, and joint similarity at least 10%.
+- `strict`: zero out-of-range inputs, similar-anchor error at most 75%, historical spread at most 45%, `training_coverage` of `within`, and at least one typical feature match.
+- `balanced`: at most one out-of-range input, similar-anchor error at most 150%, and `training_coverage` not `outside`.
 - `exploratory`: do not exclude on evidence; keep cautions visible.
 - Rank eligible candidates only by predicted typical weekly passers.
 

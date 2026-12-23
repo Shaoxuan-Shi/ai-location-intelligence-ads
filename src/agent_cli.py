@@ -10,6 +10,7 @@ from typing import Any
 from doc_qa import LLM, answer_question, related_sections
 from runtime_engine import evaluate_location, load_runtime_bundle
 from shortlist import build_shortlist, evidence_reasons, normalize_brief, parse_campaign_brief
+from shortlist import COVERAGE_LABELS, MAX_RANKED_CANDIDATES, rank_with_tiers, training_coverage
 
 
 UNSUPPORTED_PATTERNS = {
@@ -44,6 +45,7 @@ MODEL_METRIC_PATTERN = r"error|accura|rmse|mape|reliab|precis|\brank|trained|how
 GENERIC_ANCHOR_TOKENS = {"direction", "neutral", "boulevard"}
 SUPPORTED_REQUESTS = [
     "Evaluate an Amsterdam coordinate, e.g. 'Estimate 52.3731 4.8922'.",
+    "Rank up to 12 coordinates, e.g. 'Rank 52.3731 4.8922 and 52.3780 4.9000 for retail'.",
     "Evaluate a training anchor by name, e.g. 'Evaluate Damstraat'.",
     "Build a campaign shortlist, e.g. 'Build a strict tourism top 3 shortlist'.",
     "Report model-level validation, e.g. 'What is the model's overall error?'.",
@@ -95,6 +97,60 @@ def unsupported_response(query: str, bundle: dict[str, Any]) -> dict[str, Any] |
         ],
         "runtime": bundle.get("runtime", {}),
         "sources": related_sections(query, k=2),
+    }
+
+
+def extract_coordinates(query: str) -> list[tuple[float, float]]:
+    """Every distinct latitude-longitude pair near Amsterdam, in the order written."""
+    numbers = [float(item) for item in re.findall(r"-?\d+\.\d+", query)]
+    pairs: list[tuple[float, float]] = []
+    index = 0
+    while index < len(numbers) - 1:
+        lat, lon = numbers[index], numbers[index + 1]
+        if 52.0 <= lat <= 52.6 and 4.5 <= lon <= 5.3:
+            if (lat, lon) not in pairs:
+                pairs.append((lat, lon))
+            index += 2
+        else:
+            index += 1
+    return pairs
+
+
+def ranking_response(query: str, points: list[tuple[float, float]], bundle: dict[str, Any]) -> dict[str, Any]:
+    candidates, outside_area = [], []
+    for number, (lat, lon) in enumerate(points[:MAX_RANKED_CANDIDATES], start=1):
+        name = f"Point {number} ({lat:.5f}, {lon:.5f})"
+        try:
+            candidates.append(evaluate_location(lat, lon, name, bundle=bundle))
+        except ValueError:
+            outside_area.append(name)
+    brief = parse_campaign_brief(query)
+    result = rank_with_tiers(candidates, brief)
+    return {
+        "kind": "candidate_ranking",
+        "decision_status": "screening_only",
+        "boundary": (
+            "Order of predicted typical weekly passers for screening, not a media-buying recommendation. "
+            "Candidates in the same tier cannot be told apart: each estimate lies inside the next one's interval."
+        ),
+        "brief": {key: result["brief"][key] for key in ["objective", "evidence_policy"]},
+        "candidate_count": len(points),
+        "truncated": len(points) > MAX_RANKED_CANDIDATES,
+        "max_candidates": MAX_RANKED_CANDIDATES,
+        "ranked": [
+            {"rank": item["rank"], "tier": item["tier"], "candidate": public_candidate(item["candidate"])}
+            for item in result["ranked"]
+        ],
+        "excluded": [
+            {
+                "name": item["candidate"]["name"],
+                "predicted_weekly_passers": round(item["candidate"]["predicted_weekly_passers"]),
+                "reasons": item["reasons"],
+            }
+            for item in result["excluded"]
+        ],
+        "outside_supported_area": outside_area,
+        "runtime": bundle.get("runtime", {}),
     }
 
 
@@ -226,7 +282,7 @@ def public_candidate(row: dict[str, Any]) -> dict[str, Any]:
         "historical_spread_pct": round(row["comparable_anchor_variability"] * 100, 1),
         "outside_feature_count": row["outside_feature_count"],
         "feature_support_count": row["feature_support_count"],
-        "joint_feature_similarity_percentile": row["joint_feature_similarity_percentile"],
+        "training_coverage": training_coverage(row["joint_feature_similarity_percentile"]),
         "shopping_area_name": row["shopping_area_name"] or None,
         "evidence_policy_results": policy_results,
         "evidence_interpretation": (
@@ -287,6 +343,9 @@ def run(
     unsupported = unsupported_response(query, bundle)
     if unsupported:
         return unsupported
+    points = extract_coordinates(query)
+    if len(points) >= 2:
+        return ranking_response(query, points, bundle)
     lat_lon = extract_lat_lon(query)
     if lat_lon:
         candidate = evaluate_location(lat_lon[0], lat_lon[1], candidate_name, bundle=bundle)
@@ -376,6 +435,24 @@ def print_human(result: dict[str, Any]) -> None:
             print("A draft answer was withheld because it was not fully supported by the documentation.")
         print("Documentation: " + "; ".join(result["documentation"]))
         return
+    if result["kind"] == "candidate_ranking":
+        brief = result["brief"]
+        print(f"Ranking under the {brief['evidence_policy']} evidence policy, {brief['objective']} objective:")
+        for item in result["ranked"]:
+            row = item["candidate"]
+            print(
+                f"{item['rank']}. [tier {item['tier']}] {row['name']}: {row['predicted_weekly_passers']:,} "
+                f"({row['prediction_low']:,}-{row['prediction_high']:,}); "
+                f"feature combination {COVERAGE_LABELS[row['training_coverage']]}"
+            )
+        for item in result["excluded"]:
+            print(f"Excluded {item['name']}: " + "; ".join(item["reasons"]))
+        for name in result["outside_supported_area"]:
+            print(f"Not evaluated, outside the supported Amsterdam area: {name}")
+        if result["truncated"]:
+            print(f"Only the first {result['max_candidates']} coordinates were ranked.")
+        print(result["boundary"])
+        return
     if result["kind"] == "location_evaluation":
         row = result["candidate"]
         print(row["name"])
@@ -388,7 +465,7 @@ def print_human(result: dict[str, Any]) -> None:
             f"similar-anchor error {row['similar_anchor_validation_error_pct']}%; "
             f"historical spread {row['historical_spread_pct']}%; "
             f"{row['outside_feature_count']} inputs outside range; "
-            f"joint similarity p{row['joint_feature_similarity_percentile']}."
+            f"feature combination {COVERAGE_LABELS[row['training_coverage']]}."
         )
         print(row["boundary"])
         return

@@ -67,6 +67,43 @@ class CliRoutingTests(unittest.TestCase):
         self.assertIn("inventory_availability", inventory["unsupported_fields"])
 
 
+class CoordinateRankingTests(unittest.TestCase):
+    POINTS = "(52.376804,4.905825) (52.371722,4.898915) (52.371171,4.895482) (52.371276,4.891920) (52.372796,4.901662)"
+
+    def test_several_coordinates_are_ranked_not_reduced_to_the_first(self) -> None:
+        result = run_agent_cli("Rank these under an exploratory policy: " + self.POINTS)
+        self.assertEqual(result["kind"], "candidate_ranking")
+        ranked = [item["candidate"]["predicted_weekly_passers"] for item in result["ranked"]]
+        self.assertEqual(len(ranked), 5)
+        self.assertEqual(ranked, sorted(ranked, reverse=True))
+
+    def test_tiers_group_candidates_that_cannot_be_told_apart(self) -> None:
+        ranked = run_agent_cli("Rank under an exploratory policy: " + self.POINTS)["ranked"]
+        for higher, lower in zip(ranked, ranked[1:]):
+            same_tier = higher["candidate"]["predicted_weekly_passers"] <= lower["candidate"]["prediction_high"]
+            self.assertEqual(lower["tier"] == higher["tier"], same_tier)
+
+    def test_brief_filters_with_reasons(self) -> None:
+        result = run_agent_cli("Retail objective with strict evidence among " + self.POINTS)
+        self.assertEqual(result["brief"], {"objective": "retail", "evidence_policy": "strict"})
+        self.assertEqual(len(result["ranked"]) + len(result["excluded"]), 5)
+        self.assertTrue(all(item["reasons"] for item in result["excluded"]))
+
+    def test_more_than_twelve_points_are_truncated_and_out_of_area_points_reported(self) -> None:
+        points = "52.5000 4.9000 " + " ".join(f"52.3{index:02d}5 4.89" for index in range(14))
+        result = run_agent_cli("Rank " + points)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(len(result["ranked"]) + len(result["excluded"]) + len(result["outside_supported_area"]), 12)
+        self.assertTrue(result["outside_supported_area"])
+
+    def test_unsupported_request_is_still_refused_with_coordinates(self) -> None:
+        self.assertEqual(run_agent_cli("What is the CPM at 52.3731 4.8922 and 52.3780 4.9000?")["kind"], "unsupported_decision")
+
+    def test_dashboard_routes_coordinate_lists_to_ranking(self) -> None:
+        observed = run_dashboard(["Compare these candidates: " + self.POINTS])[0]
+        self.assertEqual([step["tool"] for step in observed["plan"]], ["rank_coordinates"])
+
+
 class DashboardRoutingTests(unittest.TestCase):
     def test_ordinary_words_do_not_raise_false_boundaries(self) -> None:
         questions = [

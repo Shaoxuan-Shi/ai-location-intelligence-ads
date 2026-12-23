@@ -92,6 +92,6 @@ The dashboard intentionally avoids a single opaque confidence score. Instead, it
 - comparable-anchor support
 - similar-anchor validation error
 - historical stability from weekly IQR/median
-- training-range check with both single-feature extrapolation and joint feature similarity
+- training-range check with both single-feature extrapolation and training coverage of the whole feature combination (within, at the edge, or outside)
 
 The prediction interval remains beside the point estimate as the primary uncertainty range. The evidence cards explain whether weak comparables, volatile historical traffic, or an unusual feature profile make transfer to the candidate less defensible.

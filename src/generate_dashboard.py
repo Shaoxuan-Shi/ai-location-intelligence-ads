@@ -924,7 +924,7 @@ def main() -> None:
             <div class="evidence"><span>Comparable-anchor support</span><strong>${result.comparables[0]?.featureDistance.toFixed(2) ?? 'n/a'} feature distance</strong><span>${result.supportCount} anchor${result.supportCount === 1 ? '' : 's'} within the typical threshold of ${ctx.featureSupport.typicalThreshold.toFixed(2)}.</span></div>
             <div class="evidence"><span>Similar-anchor validation error</span><strong>${Math.round(result.comparableError * 100)}% average error</strong><span>Average held-out miss among the three nearest feature matches.</span></div>
             <div class="evidence"><span>Historical stability</span><strong>${Math.round(result.variability * 100)}% weekly spread</strong><span>Comparable anchors' middle 50% of historical weeks as a share of their median.</span></div>
-            <div class="evidence"><span>Training range check</span><strong>${result.outsideFeatureCount} of ${model.features.length} inputs outside range</strong><span>Joint similarity is stronger than ${Math.round(result.jointSimilarityPct)}% of training nearest matches.</span></div>
+            <div class="evidence"><span>Training range check</span><strong>${result.outsideFeatureCount} of ${model.features.length} inputs outside range</strong><span>Feature combination is ${coverageText(result.jointSimilarityPct)}.</span></div>
           </div>
           <p class="note">Comparable anchors: ${result.comparables.map(item => `${escapeHtml(item.name)} (${fmt(item.actual)}, ${Math.round(item.geoDistance)}m)`).join(', ')}</p>
         </details>
@@ -1020,8 +1020,8 @@ def main() -> None:
           ? 'No anchor is within the typical feature-match threshold'
           : `${row.supportCount} anchor${row.supportCount === 1 ? '' : 's'} fall within the typical feature-match threshold`;
         flags.push({
-          label: 'weak joint feature similarity',
-          detail: `${supportText}; joint similarity is ${Math.round(row.jointSimilarityPct)}%, with 25% used as the caution threshold.`
+          label: 'limited training coverage',
+          detail: `${supportText}; the feature combination is ${coverageText(row.jointSimilarityPct)}.`
         });
       }
       return flags;
@@ -1259,9 +1259,9 @@ def main() -> None:
         ? 'No context filter; eligible sites are ranked by predicted weekly exposure.'
         : `${objectiveLabels[brief.objective]} requires the matching context percentile to be at least 60.`;
       const evidenceRule = brief.evidencePolicy === 'strict'
-        ? 'Strict evidence requires zero out-of-range inputs, comparable error <=75%, stability <=45%, joint similarity >=25%, and at least one typical feature match.'
+        ? 'Strict evidence requires zero out-of-range inputs, comparable error <=75%, stability <=45%, a feature combination within training coverage, and at least one typical feature match.'
         : brief.evidencePolicy === 'balanced'
-          ? 'Balanced evidence allows at most one out-of-range input, comparable error <=150%, and joint similarity >=10%.'
+          ? 'Balanced evidence allows at most one out-of-range input, comparable error <=150%, and a feature combination that is not outside training coverage.'
           : 'Exploratory evidence does not exclude sites, but caution signals remain visible.';
       return `${contextRule} ${evidenceRule}`;
     }
@@ -1274,18 +1274,24 @@ def main() -> None:
       if (brief.objective === 'transit' && row.transitPct < 60) return [`transit context is percentile ${Math.round(row.transitPct)}, below 60`];
       return [];
     }
+    function trainingCoverage(pct) {
+      return pct >= 25 ? 'within' : pct >= 10 ? 'edge' : 'outside';
+    }
+    function coverageText(pct) {
+      return {within: 'within training coverage', edge: 'at the edge of training coverage', outside: 'outside training coverage'}[trainingCoverage(pct)];
+    }
     function evidenceReasons(row, brief) {
       const reasons = [];
       if (brief.evidencePolicy === 'strict') {
         if (row.outsideFeatureCount > 0) reasons.push(`${row.outsideFeatureCount} inputs outside training range`);
         if (row.comparableError > 0.75) reasons.push(`${Math.round(row.comparableError * 100)}% similar-anchor held-out error exceeds 75%`);
         if (row.variability > 0.45) reasons.push(`${Math.round(row.variability * 100)}% historical spread exceeds 45%`);
-        if (row.jointSimilarityPct < 25) reasons.push(`${Math.round(row.jointSimilarityPct)}% joint similarity is below 25%`);
+        if (row.jointSimilarityPct < 25) reasons.push(`feature combination is ${coverageText(row.jointSimilarityPct)}`);
         if (row.supportCount === 0) reasons.push('no anchor falls within the typical feature-match threshold');
       } else if (brief.evidencePolicy === 'balanced') {
         if (row.outsideFeatureCount > 1) reasons.push(`${row.outsideFeatureCount} inputs outside training range`);
         if (row.comparableError > 1.5) reasons.push(`${Math.round(row.comparableError * 100)}% similar-anchor held-out error exceeds 150%`);
-        if (row.jointSimilarityPct < 10) reasons.push(`${Math.round(row.jointSimilarityPct)}% joint similarity is below 10%`);
+        if (row.jointSimilarityPct < 10) reasons.push('feature combination is outside training coverage');
       }
       return reasons;
     }
@@ -1298,6 +1304,39 @@ def main() -> None:
         else eligible.push(row);
       }
       return {eligible, excluded};
+    }
+    function extractCoordinates(question) {
+      const numbers = (question.match(/-?\d+\.\d+/g) || []).map(Number);
+      const pairs = [];
+      let index = 0;
+      while (index < numbers.length - 1) {
+        const lat = numbers[index], lon = numbers[index + 1];
+        if (lat >= 52.0 && lat <= 52.6 && lon >= 4.5 && lon <= 5.3) {
+          if (!pairs.some(item => item[0] === lat && item[1] === lon)) pairs.push([lat, lon]);
+          index += 2;
+        } else {
+          index += 1;
+        }
+      }
+      return pairs;
+    }
+    function rankWithTiers(rows, brief) {
+      const eligible = [];
+      const excluded = [];
+      for (const row of rows) {
+        const reasons = [...objectiveReasons(row, brief), ...evidenceReasons(row, brief)];
+        if (reasons.length) excluded.push({candidate: row, reasons});
+        else eligible.push(row);
+      }
+      const ranked = [];
+      let tier = 0;
+      let previous = null;
+      rankCandidates(eligible).forEach((row, index) => {
+        if (previous === null || previous.predicted > row.high) tier += 1;
+        ranked.push({rank: index + 1, tier, candidate: row});
+        previous = row;
+      });
+      return {ranked, excluded};
     }
     function rankCandidates(rows) {
       return [...rows].sort((left, right) => right.predicted - left.predicted);
@@ -1435,7 +1474,7 @@ def main() -> None:
           `Prediction interval: ${fmt(row.low)}-${fmt(row.high)} weekly passers; this describes model uncertainty, not a guaranteed range.`,
           `Comparable anchors averaged ${Math.round(row.comparableError * 100)}% held-out error when each was tested as unseen.`,
           `Comparable anchors' middle 50% of historical weeks span ${Math.round(row.variability * 100)}% of their median; lower is more stable.`,
-          `${row.outsideFeatureCount} of ${model.features.length} inputs are outside their observed training range, and joint similarity is stronger than ${Math.round(row.jointSimilarityPct)}% of training anchors' nearest matches.`
+          `${row.outsideFeatureCount} of ${model.features.length} inputs are outside their observed training range, and the feature combination is ${coverageText(row.jointSimilarityPct)}.`
         ],
         flags.length ? 'Validate pedestrian flow and screen visibility before committing media budget.' : 'Use the estimate for shortlisting, then validate visibility and pedestrian flow before purchase.'
       );
@@ -1444,7 +1483,7 @@ def main() -> None:
       const flags = reliabilityFlagDetails(row);
       const evidence = flags.length
         ? flags.map(item => `${item.label.charAt(0).toUpperCase() + item.label.slice(1)}: ${item.detail}`)
-        : ['Comparable-anchor error, historical variability, training-range coverage, and joint feature similarity are all within their caution thresholds.'];
+        : ['Comparable-anchor error, historical variability, single-input training range, and feature-combination coverage are all within their caution thresholds.'];
       addSection(
         sections,
         'Caution signals',
@@ -1465,7 +1504,7 @@ def main() -> None:
         'Take short manual counts in at least two relevant time windows and compare the order of magnitude with the weekly estimate.'
       ];
       if (flags.includes('historical variability')) checks.push('Repeat the check on more than one day because comparable anchors show elevated week-to-week variability.');
-      if (flags.includes('inputs outside the training range') || flags.includes('weak joint feature similarity')) checks.push('Document the local context carefully because this feature combination has limited support in the training anchors.');
+      if (flags.includes('inputs outside the training range') || flags.includes('limited training coverage')) checks.push('Document the local context carefully because this feature combination has limited support in the training anchors.');
       addSection(
         sections,
         'Field validation',
@@ -1478,13 +1517,13 @@ def main() -> None:
       const outside = outOfRangeFeatures(row);
       const evidence = outside.length
         ? outside.map(item => `${item.label}: ${item.value} versus training range ${item.min}-${item.max}.`)
-        : [`Every individual input falls within its observed training range. Joint similarity is stronger than ${Math.round(row.jointSimilarityPct)}% of training anchors' nearest matches, so in-range inputs do not automatically mean the overall feature combination is familiar.`];
+        : [`Every individual input falls within its observed training range. The feature combination is ${coverageText(row.jointSimilarityPct)}, so in-range inputs do not automatically mean the overall combination is familiar.`];
       addSection(
         sections,
         'Training range',
         outside.length ? `${outside.length} model input${outside.length === 1 ? ' is' : 's are'} outside the observed range.` : 'No individual model input is outside its observed range.',
         evidence,
-        outside.length ? 'Treat the estimate as extrapolation and inspect the out-of-range inputs before shortlisting.' : 'Use joint similarity and comparable-anchor validation alongside this check.'
+        outside.length ? 'Treat the estimate as extrapolation and inspect the out-of-range inputs before shortlisting.' : 'Use training coverage and comparable-anchor validation alongside this check.'
       );
     }
     function answerComparables(sections, row) {
@@ -1697,6 +1736,7 @@ def main() -> None:
     function planAgentRequest(question) {
       const q = question.trim().toLowerCase();
       const steps = [];
+      if (extractCoordinates(q).length >= 2 && !unsupportedCategories(q).length) return [{tool: 'rank_coordinates', args: {question}}];
       const modelLevel = isModelLevelQuestion(q);
       if (modelLevel === 'metrics') return [{tool: 'explain_model_validation'}];
       if (modelLevel === 'method') return [{tool: 'show_agent_scope', args: {method: true}}];
@@ -1735,6 +1775,31 @@ def main() -> None:
       return 'Exposure-led';
     }
     function executeAgentTool(step) {
+      if (step.tool === 'rank_coordinates') {
+        const question = step.args?.question || '';
+        const points = extractCoordinates(question);
+        const brief = {...campaignBrief(), ...parseRequestedBrief(question)};
+        const previousCurrent = current;
+        const rows = [];
+        const outsideArea = [];
+        points.slice(0, 12).forEach(([lat, lon], index) => {
+          const name = `Point ${index + 1} (${lat.toFixed(5)}, ${lon.toFixed(5)})`;
+          if (isSupportedCoordinate(lat, lon)) rows.push(evaluate(lat, lon, name));
+          else outsideArea.push(name);
+        });
+        current = previousCurrent;
+        const result = rankWithTiers(rows, brief);
+        const lines = [`Ranking under the ${brief.evidencePolicy} evidence policy, ${objectiveLabels[brief.objective].toLowerCase()} objective:`];
+        result.ranked.forEach(item => {
+          const row = item.candidate;
+          lines.push(`${item.rank}. [tier ${item.tier}] ${row.name}: ${fmt(row.predicted)} (${fmt(row.low)}-${fmt(row.high)}); feature combination ${coverageText(row.jointSimilarityPct)}`);
+        });
+        result.excluded.forEach(item => lines.push(`Excluded ${item.candidate.name}: ${item.reasons.join('; ')}`));
+        outsideArea.forEach(name => lines.push(`Not evaluated, outside the supported Amsterdam area: ${name}`));
+        if (points.length > 12) lines.push('Only the first 12 coordinates were ranked.');
+        lines.push('', 'Order of predicted typical weekly passers for screening, not a media-buying recommendation. Candidates in the same tier cannot be told apart: each estimate lies inside the next one\'s interval. These points were not saved to your workspace.');
+        return {trace: ['extract_coordinates', 'evaluate_locations', 'rank_with_tiers'], message: lines.join('\n')};
+      }
       if (step.tool === 'save_current_candidate') {
         return {trace: ['save_current_candidate'], message: saveCurrentCandidate()};
       }
@@ -1822,12 +1887,12 @@ def main() -> None:
       if (step.args?.method) {
         return {
           trace: ['show_agent_scope'],
-          message: 'Methodology questions are answered in the project documentation (Methodology, Model card, and Results). In the dashboard I can save the current location, compare saved candidates, build a campaign shortlist, explain exclusions, report model-level validation, and answer evidence questions about the selected location. I cannot access inventory price, availability, demographics, screen visibility, or campaign ROI.'
+          message: 'Methodology questions are answered in the project documentation (Methodology, Model card, and Results). In the dashboard I can save the current location, rank up to 12 typed coordinates, compare saved candidates, build a campaign shortlist, explain exclusions, report model-level validation, and answer evidence questions about the selected location. I cannot access inventory price, availability, demographics, screen visibility, or campaign ROI.'
         };
       }
       return {
         trace: ['show_agent_scope'],
-        message: 'I can save the current location, load examples, compare saved candidates, build a campaign shortlist, explain exclusions, and answer evidence questions about the selected location. I cannot access inventory price, availability, demographics, screen visibility, or campaign ROI.'
+        message: 'I can save the current location, load examples, rank up to 12 typed coordinates, compare saved candidates, build a campaign shortlist, explain exclusions, and answer evidence questions about the selected location. I cannot access inventory price, availability, demographics, screen visibility, or campaign ROI.'
       };
     }
     function runAgent() {

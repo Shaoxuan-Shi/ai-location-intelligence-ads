@@ -12,6 +12,7 @@ Use the repository's versioned deterministic runtime. Do not reproduce the model
 1. Resolve the project root containing both `src/agent_cli.py` and `outputs/runtime/runtime_bundle.json`.
 2. Convert the request into one of these supported jobs:
    - evaluate an Amsterdam latitude/longitude;
+   - rank up to 12 latitude/longitude points, grouping candidates that cannot be told apart;
    - explain a named training-anchor location;
    - build a shortlist for `exposure`, `tourism`, `retail`, or `transit`;
    - apply `strict`, `balanced`, or `exploratory` evidence policy;

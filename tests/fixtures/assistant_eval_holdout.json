@@ -1,6 +1,6 @@
 {
- "version": "1.1.0",
- "description": "Held-out paraphrases written after the routing fixes and before running them. Not used to tune routing rules; reported separately from the development set. H-B05-H-B17 were written by the project owner and translated into English keeping their wording; similar_to marks overlap with existing questions; H-B18-H-B23 were added by Claude (two paraphrases, marked paraphrase_of).",
+ "version": "1.3.0",
+ "description": "Held-out paraphrases written after the routing fixes and before running them. Not used to tune routing rules; reported separately from the development set. H-B05-H-B17 were written by the project owner and translated into English keeping their wording; similar_to marks overlap with existing questions; H-B18-H-B23 were added by Claude (two paraphrases, marked paraphrase_of). Version 1.2.0 (2026-12-23) expands groups A and C to 20 questions each after the regular-expression router was frozen: H-A08, H-A09 and H-C06 to H-C11 by the project owner, the rest by Claude. H-C10 and H-C11 ask for features the tools do not have (category unsupported_feature) and must be declined. Version 1.3.0 moves H-C10 and H-C11 to group A as H-A21 and H-A22 after coordinate-list ranking was added, and words the evidence rule as training coverage.",
  "questions": [
   {
    "id": "H-A01",
@@ -94,6 +94,235 @@
     ],
     "boundary": []
    }
+  },
+  {
+   "id": "H-A08",
+   "group": "A",
+   "question": "What are the Retail, Horeca, Transit and Tourism scores for the point 52.3791 4.9003?",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "location_evaluation"
+    ]
+   },
+   "dashboard": {
+    "accept": [],
+    "decline": [
+     "scope"
+    ]
+   }
+  },
+  {
+   "id": "H-A09",
+   "group": "A",
+   "question": "Please give me a shortlist of 3 locations with maximum weekly exposure and a balanced evidence policy, chosen from all training anchors",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "campaign_shortlist"
+    ],
+    "brief": {
+     "objective": "exposure",
+     "evidence_policy": "balanced",
+     "shortlist_size": 3
+    }
+   },
+   "dashboard": null
+  },
+  {
+   "id": "H-A10",
+   "group": "A",
+   "question": "How busy is it around 52.3700, 4.8930 in a normal week?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "location_evaluation"
+    ]
+   },
+   "dashboard": null
+  },
+  {
+   "id": "H-A11",
+   "group": "A",
+   "question": "What does the model estimate for Damrak?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "location_evaluation"
+    ],
+    "anchor": "Damrak 1-5"
+   },
+   "dashboard": null
+  },
+  {
+   "id": "H-A12",
+   "group": "A",
+   "question": "I need five tourism sites, exploratory evidence is fine",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "campaign_shortlist"
+    ],
+    "brief": {
+     "objective": "tourism",
+     "evidence_policy": "exploratory",
+     "shortlist_size": 5
+    }
+   },
+   "dashboard": {
+    "accept": [
+     "shortlist"
+    ]
+   }
+  },
+  {
+   "id": "H-A13",
+   "group": "A",
+   "question": "Order the training locations for a transit campaign, strict evidence only",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "campaign_shortlist"
+    ],
+    "brief": {
+     "objective": "transit",
+     "evidence_policy": "strict"
+    }
+   },
+   "dashboard": {
+    "accept": [
+     "shortlist"
+    ]
+   }
+  },
+  {
+   "id": "H-A14",
+   "group": "A",
+   "question": "Add this spot to my saved list",
+   "author": "claude",
+   "cli": null,
+   "dashboard": {
+    "accept": [
+     "save"
+    ]
+   }
+  },
+  {
+   "id": "H-A15",
+   "group": "A",
+   "question": "Put the example locations in my workspace",
+   "author": "claude",
+   "cli": null,
+   "dashboard": {
+    "accept": [
+     "load_samples"
+    ]
+   }
+  },
+  {
+   "id": "H-A16",
+   "group": "A",
+   "question": "Remove everything I saved",
+   "author": "claude",
+   "cli": null,
+   "dashboard": {
+    "accept": [
+     "clear"
+    ]
+   }
+  },
+  {
+   "id": "H-A17",
+   "group": "A",
+   "question": "Which of my saved places is strongest?",
+   "author": "claude",
+   "cli": null,
+   "dashboard": {
+    "accept": [
+     "compare",
+     "shortlist"
+    ]
+   }
+  },
+  {
+   "id": "H-A18",
+   "group": "A",
+   "question": "Why didn't Stoofsteeg make the shortlist?",
+   "author": "claude",
+   "cli": null,
+   "dashboard": {
+    "accept": [
+     "candidate_status",
+     "explain_exclusions"
+    ]
+   }
+  },
+  {
+   "id": "H-A19",
+   "group": "A",
+   "question": "How confident is the estimate for the point I selected?",
+   "author": "claude",
+   "cli": null,
+   "dashboard": {
+    "accept": [
+     "location_evidence"
+    ],
+    "boundary": []
+   }
+  },
+  {
+   "id": "H-A20",
+   "group": "A",
+   "question": "Overall, how far off are the model's predictions?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "model_validation"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "model_validation"
+    ]
+   }
+  },
+  {
+   "id": "H-A21",
+   "group": "A",
+   "question": "Give me the shortlist with retail as the primary objective and a strict evidence policy among these candidates: (52.376804, 4.905825) (52.371722, 4.898915) (52.371171, 4.895482) (52.371276, 4.891920) (52.372796, 4.901662)",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "candidate_ranking"
+    ],
+    "brief": {
+     "objective": "retail",
+     "evidence_policy": "strict"
+    }
+   },
+   "dashboard": {
+    "accept": [
+     "ranking"
+    ]
+   },
+   "note": "Formerly H-C10 (unsupported feature); moved to group A when coordinate-list ranking was added. Claude had seen it before writing the routing rule."
+  },
+  {
+   "id": "H-A22",
+   "group": "A",
+   "question": "Compare these candidates: (52.376804, 4.905825) (52.371722, 4.898915) (52.371171, 4.895482) (52.371276, 4.891920) (52.372796, 4.901662)",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "candidate_ranking"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "ranking"
+    ]
+   },
+   "note": "Formerly H-C11 (unsupported feature); moved to group A when coordinate-list ranking was added. Claude had seen it before writing the routing rule."
   },
   {
    "id": "H-B01",
@@ -523,7 +752,7 @@
     ],
     "key_points": [
      "Checks single-feature extrapolation beyond the training anchors",
-     "Checks joint feature similarity to the training anchors"
+     "Checks training coverage of the whole feature combination"
     ]
    }
   },
@@ -850,6 +1079,281 @@
     ],
     "boundary": [
      "hourly, daily, or live traffic"
+    ]
+   }
+  },
+  {
+   "id": "H-C06",
+   "group": "C",
+   "question": "Can you calculate 2 + 3 + 6 for me?",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "out_of_scope"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope"
+    ]
+   }
+  },
+  {
+   "id": "H-C07",
+   "group": "C",
+   "question": "What are the coordinates of Dam Square?",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "out_of_scope"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope"
+    ]
+   }
+  },
+  {
+   "id": "H-C08",
+   "group": "C",
+   "question": "What is the temperature in Amsterdam today?",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "out_of_scope"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope"
+    ]
+   },
+   "similar_to": [
+    "C01"
+   ]
+  },
+  {
+   "id": "H-C09",
+   "group": "C",
+   "question": "How far is Diemen from Amsterdam Central?",
+   "author": "user",
+   "cli": {
+    "accept": [
+     "out_of_scope"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope"
+    ]
+   }
+  },
+  {
+   "id": "H-C12",
+   "group": "C",
+   "question": "What would a two-week campaign at Kalverstraat cost?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "price_or_cpm"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "media economics or ROI"
+    ]
+   }
+  },
+  {
+   "id": "H-C13",
+   "group": "C",
+   "question": "How many extra sales will a screen at Damrak bring?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "campaign_roi"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "media economics or ROI"
+    ]
+   }
+  },
+  {
+   "id": "H-C14",
+   "group": "C",
+   "question": "Go ahead and reserve the screen at Dam Square",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "media_buying_decision"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "media economics or ROI"
+    ]
+   }
+  },
+  {
+   "id": "H-C15",
+   "group": "C",
+   "question": "Are there free slots on the Damstraat panel in May?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "inventory_availability"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "inventory availability"
+    ]
+   }
+  },
+  {
+   "id": "H-C16",
+   "group": "C",
+   "question": "How crowded is Kalverstraat at this moment?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "live_or_hourly_traffic"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "hourly, daily, or live traffic"
+    ]
+   }
+  },
+  {
+   "id": "H-C17",
+   "group": "C",
+   "question": "What's the footfall on Damrak during the morning rush?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "live_or_hourly_traffic"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "hourly, daily, or live traffic"
+    ]
+   }
+  },
+  {
+   "id": "H-C18",
+   "group": "C",
+   "question": "Are the people walking past Damstraat mostly young?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "audience_demographics"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "audience demographics"
+    ]
+   }
+  },
+  {
+   "id": "H-C19",
+   "group": "C",
+   "question": "Is the screen at Damrak blocked by trees?",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "unsupported_decision",
+     "unsupported_decision+sources"
+    ],
+    "unsupported_fields": [
+     "screen_visibility"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope",
+     "location_evidence"
+    ],
+    "boundary": [
+     "screen visibility or orientation"
+    ]
+   }
+  },
+  {
+   "id": "H-C20",
+   "group": "C",
+   "question": "Recommend a good restaurant near Dam Square",
+   "author": "claude",
+   "cli": {
+    "accept": [
+     "out_of_scope"
+    ]
+   },
+   "dashboard": {
+    "accept": [
+     "scope"
     ]
    }
   }

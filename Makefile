@@ -23,6 +23,8 @@ eval-docs:
 	$(PYTHON) src/assistant_eval.py --label docs_rag --doc-mode rag --judge --show none
 	$(PYTHON) src/assistant_eval.py --label docs_full_holdout --doc-mode full --judge --show none --fixture tests/fixtures/assistant_eval_holdout.json
 	$(PYTHON) src/assistant_eval.py --label docs_rag_holdout --doc-mode rag --judge --show none --fixture tests/fixtures/assistant_eval_holdout.json
+	ZAP_DOC_QA_OFFLINE=1 $(PYTHON) src/assistant_eval.py --label docs_none --show none
+	ZAP_DOC_QA_OFFLINE=1 $(PYTHON) src/assistant_eval.py --label docs_none_holdout --show none --fixture tests/fixtures/assistant_eval_holdout.json
 	$(PYTHON) src/assistant_eval.py --compare
 
 fetch:

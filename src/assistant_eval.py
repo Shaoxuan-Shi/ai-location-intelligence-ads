@@ -37,6 +37,7 @@ OUTPUT_DIR = ROOT / "outputs" / "eval"
 
 DECLINE_ROUTES = {"out_of_scope", "scope", "unsupported_decision", "unsupported_decision+sources", "ambiguous_reference"}
 DASHBOARD_FUNCTIONS = [
+    "extractCoordinates",
     "parseRequestedBrief",
     "isModelLevelQuestion",
     "unsupportedCategories",
@@ -98,7 +99,7 @@ def score_cli(item: dict[str, Any], doc_mode: str | None = None, llm: Any = None
             checks_ok = False
             notes.append("missing unsupported fields: " + ", ".join(missing))
     expected_brief = spec.get("brief")
-    if expected_brief and route == "campaign_shortlist":
+    if expected_brief and route in {"campaign_shortlist", "candidate_ranking"}:
         brief = result.get("brief", {})
         wrong = {key: brief.get(key) for key, value in expected_brief.items() if brief.get(key) != value}
         if wrong:
@@ -181,6 +182,8 @@ def extract_function(source: str, name: str) -> str | None:
 
 def dashboard_route(plan: list[dict[str, Any]]) -> str:
     tools = [step["tool"] for step in plan]
+    if "rank_coordinates" in tools:
+        return "ranking"
     if "explain_exclusions" in tools:
         return "explain_exclusions"
     if "explain_candidate_status" in tools:
@@ -306,10 +309,10 @@ def format_summary(report: dict[str, Any]) -> str:
 
 
 COMPARISON_ROWS = [
-    ("Routing fixed, no doc answers", "baseline"),
+    ("No documentation answers", "docs_none"),
     ("Full context", "docs_full"),
     ("RAG (BM25 top 3)", "docs_rag"),
-    ("Routing fixed, no doc answers (held-out)", "holdout_baseline"),
+    ("No documentation answers (held-out)", "docs_none_holdout"),
     ("Full context (held-out)", "docs_full_holdout"),
     ("RAG (BM25 top 3) (held-out)", "docs_rag_holdout"),
 ]

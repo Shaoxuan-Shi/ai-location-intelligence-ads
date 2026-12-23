@@ -54,7 +54,7 @@ Huber-Ridge regression on `log1p(direction_neutral_normal_week_median)`, using R
 
 ## Reliability presentation
 
-The interface shows the prediction interval with the estimate. Instead of a single confidence score, the reliability panel reports comparable-anchor feature distance, similar-anchor held-out error, historical weekly spread, and a training-range check that combines single-feature extrapolation with joint feature similarity.
+The interface shows the prediction interval with the estimate. Instead of a single confidence score, the reliability panel reports comparable-anchor feature distance, similar-anchor held-out error, historical weekly spread, and a training-range check that combines single-feature extrapolation with training coverage of the whole feature combination.
 
 ## Decision gaps and field validation
 

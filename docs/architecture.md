@@ -69,6 +69,8 @@ It cannot modify model predictions, access unregistered data, or make final medi
 - `explain_candidate_status`
 - `explain_exclusions`
 - `explain_current_location`
+- `explain_model_validation`
+- `rank_coordinates`: ranks up to 12 typed coordinates without saving them
 
 The deterministic planner maps a user request to one or more of these tools. A request such as "Build a strict tourism shortlist of three sites" updates the brief, applies the filters, ranks eligible candidates, and returns the shortlist in sequence.
 
@@ -80,8 +82,9 @@ Campaign preferences leave the footfall model and its coefficients unchanged.
 
 - Maximum exposure applies no contextual filter.
 - Tourism, retail, and transit objectives require the corresponding context percentile to be at least 60.
-- Strict evidence requires zero out-of-range inputs, comparable-anchor error no greater than 75%, historical spread no greater than 45%, joint similarity of at least 25%, and at least one typical feature match.
-- Balanced evidence allows at most one out-of-range input, comparable-anchor error no greater than 150%, and joint similarity of at least 10%.
+- Strict evidence requires zero out-of-range inputs, comparable-anchor error no greater than 75%, historical spread no greater than 45%, a feature combination within training coverage, and at least one typical feature match.
+- Balanced evidence allows at most one out-of-range input, comparable-anchor error no greater than 150%, and a feature combination that is not outside training coverage.
+- Training coverage compares the distance, in standardised feature space, from a candidate to its nearest training anchor with the training anchors' distances to their own nearest neighbours. It is reported as within training coverage (at or below the 75th percentile of those neighbour distances), at the edge, or outside (above the 90th percentile).
 - Exploratory evidence does not exclude candidates; caution signals remain visible.
 
 Eligible candidates are then ranked only by the existing predicted typical weekly passers, so business preferences never enter the traffic estimate and no weighted score is needed.
@@ -108,7 +111,7 @@ Those outputs require additional data sources and cannot be inferred from the cu
 `src/agent_cli.py` routes each request in a fixed order, and only the last step can call a language model:
 
 1. Unsupported decisions (price, CPM, ROI, inventory, buying, live or hourly traffic, demographics, screen visibility) return `unsupported_decision` with the documentation sections that explain the limit, chosen by BM25 without a model call.
-2. Coordinates return `location_evaluation`.
+2. Two or more coordinates return `candidate_ranking`: up to 12 points are evaluated, filtered by the brief in the request, ordered by predicted weekly passers, and grouped into tiers. A new tier starts only when the higher estimate lies above the next candidate's prediction interval, so candidates within a tier cannot be told apart. One coordinate returns `location_evaluation`.
 3. A named training anchor returns `location_evaluation`; a name that matches several anchors returns `ambiguous_reference` with the candidates instead of picking one.
 4. Model-level accuracy questions return `model_validation` from the bundled leave-one-anchor-out summary.
 5. Shortlist, ranking, and exclusion requests return `campaign_shortlist`.
