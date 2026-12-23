@@ -1,7 +1,7 @@
 PYTHON ?= python3
 PORT ?= 8767
 
-.PHONY: serve check test verify fetch runtime rebuild pipeline eval eval-docs
+.PHONY: serve check test verify fetch runtime rebuild pipeline eval eval-docs eval-router-dev eval-router-holdout
 
 serve:
 	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory app
@@ -26,6 +26,14 @@ eval-docs:
 	ZAP_DOC_QA_OFFLINE=1 $(PYTHON) src/assistant_eval.py --label docs_none --show none
 	ZAP_DOC_QA_OFFLINE=1 $(PYTHON) src/assistant_eval.py --label docs_none_holdout --show none --fixture tests/fixtures/assistant_eval_holdout.json
 	$(PYTHON) src/assistant_eval.py --compare
+
+# Step 2: tune the LLM router on the development set only; score the held-out set once, after the prompt is frozen.
+eval-router-dev:
+	$(PYTHON) src/assistant_eval.py --label router_llm --router llm --judge --show failures
+
+eval-router-holdout:
+	$(PYTHON) src/assistant_eval.py --label router_llm_holdout --router llm --judge --show failures --fixture tests/fixtures/assistant_eval_holdout.json
+	$(PYTHON) src/assistant_eval.py --compare-routers
 
 fetch:
 	$(PYTHON) src/fetch_data.py

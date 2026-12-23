@@ -7,7 +7,8 @@ import os
 import re
 from typing import Any
 
-from doc_qa import LLM, answer_question, related_sections
+from doc_qa import LLM, DocQAError, anthropic_llm, answer_question, related_sections
+from llm_router import RouterError, choose_tool
 from runtime_engine import evaluate_location, load_runtime_bundle
 from shortlist import build_shortlist, evidence_reasons, normalize_brief, parse_campaign_brief
 from shortlist import COVERAGE_LABELS, MAX_RANKED_CANDIDATES, rank_with_tiers, training_coverage
@@ -75,8 +76,8 @@ def unsupported_fields(query: str) -> list[str]:
     return [name for name, pattern in UNSUPPORTED_PATTERNS.items() if re.search(pattern, query.lower())]
 
 
-def unsupported_response(query: str, bundle: dict[str, Any]) -> dict[str, Any] | None:
-    fields = unsupported_fields(query)
+def unsupported_response(query: str, bundle: dict[str, Any], fields: list[str] | None = None) -> dict[str, Any] | None:
+    fields = unsupported_fields(query) if fields is None else fields
     if not fields:
         return None
     missing = []
@@ -116,7 +117,9 @@ def extract_coordinates(query: str) -> list[tuple[float, float]]:
     return pairs
 
 
-def ranking_response(query: str, points: list[tuple[float, float]], bundle: dict[str, Any]) -> dict[str, Any]:
+def ranking_response(
+    query: str, points: list[tuple[float, float]], bundle: dict[str, Any], brief: dict[str, Any] | None = None
+) -> dict[str, Any]:
     candidates, outside_area = [], []
     for number, (lat, lon) in enumerate(points[:MAX_RANKED_CANDIDATES], start=1):
         name = f"Point {number} ({lat:.5f}, {lon:.5f})"
@@ -124,8 +127,7 @@ def ranking_response(query: str, points: list[tuple[float, float]], bundle: dict
             candidates.append(evaluate_location(lat, lon, name, bundle=bundle))
         except ValueError:
             outside_area.append(name)
-    brief = parse_campaign_brief(query)
-    result = rank_with_tiers(candidates, brief)
+    result = rank_with_tiers(candidates, brief or parse_campaign_brief(query))
     return {
         "kind": "candidate_ranking",
         "decision_status": "screening_only",
@@ -331,50 +333,104 @@ def evaluate_anchor(anchor: dict[str, Any], bundle: dict[str, Any]) -> dict[str,
     )
 
 
+ROUTERS = ("regex", "llm")
+
+
 def run(
     query: str,
     candidate_name: str = "CLI candidate",
     doc_mode: str | None = None,
     llm: LLM | None = None,
     include_review: bool = False,
+    router: str | None = None,
 ) -> dict[str, Any]:
-    """Route a request: refusals, then deterministic tools, then documentation questions."""
+    """Route a request with the regular-expression router (default) or a language model."""
+    mode = router or os.environ.get("ZAP_ROUTER", "regex")
+    if mode not in ROUTERS:
+        raise ValueError(f"Unknown router: {mode}")
+    if mode == "regex":
+        return run_regex(query, candidate_name, doc_mode, llm, include_review)
     bundle = load_runtime_bundle()
-    unsupported = unsupported_response(query, bundle)
-    if unsupported:
-        return unsupported
-    points = extract_coordinates(query)
-    if len(points) >= 2:
-        return ranking_response(query, points, bundle)
-    lat_lon = extract_lat_lon(query)
-    if lat_lon:
+    try:
+        chooser = llm or anthropic_llm()
+        choice = choose_tool(query, [str(row["name"]) for row in bundle["anchors"]], chooser)
+        result = dispatch(choice, query, bundle, candidate_name, doc_mode, chooser, include_review)
+    except (DocQAError, RouterError) as error:
+        result = run_regex(query, candidate_name, doc_mode, llm, include_review)
+        result["router"] = {"mode": "regex_fallback", "reason": str(error)}
+        return result
+    result["router"] = {"mode": "llm", **choice}
+    return result
+
+
+def dispatch(
+    choice: dict[str, Any],
+    query: str,
+    bundle: dict[str, Any],
+    candidate_name: str,
+    doc_mode: str | None,
+    llm: LLM,
+    include_review: bool,
+) -> dict[str, Any]:
+    """Run the tool the model chose. Coordinates come from the request text, never from the model."""
+    tool, args = choice["tool"], choice["args"]
+    brief = normalize_brief(
+        {
+            "objective": args.get("objective", "exposure"),
+            "evidence_policy": args.get("evidence_policy", "balanced"),
+            "shortlist_size": args.get("size", 5),
+        }
+    )
+    if tool == "decline_unsupported":
+        return unsupported_response(query, bundle, fields=args["fields"])
+    if tool == "out_of_scope":
+        return out_of_scope_response(bundle)
+    if tool == "model_validation":
+        return model_validation_response(bundle)
+    if tool == "answer_from_docs":
+        return doc_response(query, bundle, doc_mode, llm, include_review)
+    if tool == "build_shortlist":
+        return shortlist_response(brief, bundle)
+    if tool == "rank_coordinates":
+        points = extract_coordinates(query)
+        if len(points) < 2:
+            raise RouterError("rank_coordinates chosen but the request has fewer than two coordinates")
+        return ranking_response(query, points, bundle, brief=brief)
+    if tool == "evaluate_coordinate":
+        lat_lon = extract_lat_lon(query)
+        if not lat_lon:
+            raise RouterError("evaluate_coordinate chosen but the request has no coordinate")
         candidate = evaluate_location(lat_lon[0], lat_lon[1], candidate_name, bundle=bundle)
         return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
+    matches = find_anchors(args["name"], bundle["anchors"])
+    if not matches:
+        raise RouterError(f"No anchor matches {args['name']!r}")
+    if len(matches) > 1:
+        return ambiguous_response(matches, bundle)
+    return {"kind": "location_evaluation", "candidate": public_candidate(evaluate_anchor(matches[0], bundle))}
 
-    matches = find_anchors(query, bundle["anchors"])
-    anchor = matches[0] if len(matches) == 1 else None
-    asks_for_shortlist = bool(re.search(SHORTLIST_PATTERN, query.lower()))
-    if len(matches) > 1 and not asks_for_shortlist:
-        return {
-            "kind": "ambiguous_reference",
-            "matching_anchors": [str(row["name"]) for row in matches],
-            "boundary": "The name matches more than one location; nothing was estimated. Use the full name.",
-            "runtime": bundle.get("runtime", {}),
-        }
-    if anchor and not asks_for_shortlist:
-        candidate = evaluate_anchor(anchor, bundle)
-        return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
-    if is_model_level_question(query):
-        return model_validation_response(bundle)
-    if not asks_for_shortlist:
-        mode = doc_mode or os.environ.get("ZAP_DOC_QA_MODE", "full")
-        doc_result = answer_question(query, mode=mode, llm=llm)
-        if doc_result["status"] == "answered":
-            return doc_answer_response(doc_result, bundle)
-        return out_of_scope_response(bundle, doc_result, include_review=include_review)
 
+def ambiguous_response(matches: list[dict[str, Any]], bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "ambiguous_reference",
+        "matching_anchors": [str(row["name"]) for row in matches],
+        "boundary": "The name matches more than one location; nothing was estimated. Use the full name.",
+        "runtime": bundle.get("runtime", {}),
+    }
+
+
+def doc_response(
+    query: str, bundle: dict[str, Any], doc_mode: str | None, llm: LLM | None, include_review: bool
+) -> dict[str, Any]:
+    mode = doc_mode or os.environ.get("ZAP_DOC_QA_MODE", "full")
+    doc_result = answer_question(query, mode=mode, llm=llm)
+    if doc_result["status"] == "answered":
+        return doc_answer_response(doc_result, bundle)
+    return out_of_scope_response(bundle, doc_result, include_review=include_review)
+
+
+def shortlist_response(brief: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
     candidates = [evaluate_anchor(item, bundle) for item in bundle["anchors"]]
-    brief = parse_campaign_brief(query)
     result = build_shortlist(candidates, brief)
     return {
         "kind": "campaign_shortlist",
@@ -398,86 +454,39 @@ def run(
     }
 
 
-def print_human(result: dict[str, Any]) -> None:
-    if result["kind"] == "unsupported_decision":
-        print(result["boundary"])
-        print("Unsupported fields: " + ", ".join(result["unsupported_fields"]))
-        print("Missing inputs: " + "; ".join(result["missing_inputs"]))
-        for source in result.get("sources", []):
-            print(f"See: {source['label']}")
-        return
-    if result["kind"] == "ambiguous_reference":
-        print(result["boundary"])
-        for name in result["matching_anchors"]:
-            print(f"- {name}")
-        return
-    if result["kind"] == "doc_answer":
-        print(result["answer"])
-        print("Sources: " + "; ".join(citation["label"] for citation in result["citations"]))
-        return
-    if result["kind"] == "model_validation":
-        print(f"Model-level validation across {result['anchor_count']} training anchors:")
-        for row in result["metrics"]:
-            print(f"- {row['metric'].replace('_', ' ')}: {row['value']} ({row['detail']})")
-        print(result["interpretation"])
-        return
-    if result["kind"] == "out_of_scope":
-        print(result["boundary"])
-        print("Supported requests:")
-        for line in result["supported_requests"]:
-            print(f"- {line}")
-        reason = result.get("doc_qa", {}).get("reason")
-        if reason == "no_api_key":
-            print("Documentation answers are off: set ANTHROPIC_API_KEY to enable them.")
-        elif reason == "api_error":
-            print("Documentation answers are unavailable right now (API error).")
-        elif reason == "ungrounded":
-            print("A draft answer was withheld because it was not fully supported by the documentation.")
-        print("Documentation: " + "; ".join(result["documentation"]))
-        return
-    if result["kind"] == "candidate_ranking":
-        brief = result["brief"]
-        print(f"Ranking under the {brief['evidence_policy']} evidence policy, {brief['objective']} objective:")
-        for item in result["ranked"]:
-            row = item["candidate"]
-            print(
-                f"{item['rank']}. [tier {item['tier']}] {row['name']}: {row['predicted_weekly_passers']:,} "
-                f"({row['prediction_low']:,}-{row['prediction_high']:,}); "
-                f"feature combination {COVERAGE_LABELS[row['training_coverage']]}"
-            )
-        for item in result["excluded"]:
-            print(f"Excluded {item['name']}: " + "; ".join(item["reasons"]))
-        for name in result["outside_supported_area"]:
-            print(f"Not evaluated, outside the supported Amsterdam area: {name}")
-        if result["truncated"]:
-            print(f"Only the first {result['max_candidates']} coordinates were ranked.")
-        print(result["boundary"])
-        return
-    if result["kind"] == "location_evaluation":
-        row = result["candidate"]
-        print(row["name"])
-        print(
-            f"Predicted typical weekly passers: {row['predicted_weekly_passers']:,} "
-            f"({row['prediction_low']:,}-{row['prediction_high']:,})"
-        )
-        print(
-            "Reliability evidence: "
-            f"similar-anchor error {row['similar_anchor_validation_error_pct']}%; "
-            f"historical spread {row['historical_spread_pct']}%; "
-            f"{row['outside_feature_count']} inputs outside range; "
-            f"feature combination {COVERAGE_LABELS[row['training_coverage']]}."
-        )
-        print(row["boundary"])
-        return
+def run_regex(
+    query: str,
+    candidate_name: str = "CLI candidate",
+    doc_mode: str | None = None,
+    llm: LLM | None = None,
+    include_review: bool = False,
+) -> dict[str, Any]:
+    """Frozen regular-expression router: refusals, then deterministic tools, then documentation questions."""
+    bundle = load_runtime_bundle()
+    unsupported = unsupported_response(query, bundle)
+    if unsupported:
+        return unsupported
+    points = extract_coordinates(query)
+    if len(points) >= 2:
+        return ranking_response(query, points, bundle)
+    lat_lon = extract_lat_lon(query)
+    if lat_lon:
+        candidate = evaluate_location(lat_lon[0], lat_lon[1], candidate_name, bundle=bundle)
+        return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
 
-    brief = result["brief"]
-    print(
-        f"{brief['evidence_policy'].title()} {brief['objective']} shortlist "
-        f"({result['eligible_count']} eligible):"
-    )
-    for index, row in enumerate(result["selected"], start=1):
-        print(f"{index}. {row['name']}: {row['predicted_weekly_passers']:,} typical weekly passers")
-    print(result["boundary"])
+    matches = find_anchors(query, bundle["anchors"])
+    anchor = matches[0] if len(matches) == 1 else None
+    asks_for_shortlist = bool(re.search(SHORTLIST_PATTERN, query.lower()))
+    if len(matches) > 1 and not asks_for_shortlist:
+        return ambiguous_response(matches, bundle)
+    if anchor and not asks_for_shortlist:
+        candidate = evaluate_anchor(anchor, bundle)
+        return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
+    if is_model_level_question(query):
+        return model_validation_response(bundle)
+    if not asks_for_shortlist:
+        return doc_response(query, bundle, doc_mode, llm, include_review)
+    return shortlist_response(parse_campaign_brief(query), bundle)
 
 
 def main() -> None:
@@ -491,9 +500,15 @@ def main() -> None:
         default=None,
         help="Documentation questions: 'full' puts all docs in the prompt (default), 'rag' retrieves the top 3 sections",
     )
+    parser.add_argument(
+        "--router",
+        choices=ROUTERS,
+        default=None,
+        help="'regex' (default) uses the fixed rules; 'llm' lets Claude choose the tool (needs ANTHROPIC_API_KEY)",
+    )
     args = parser.parse_args()
     query = " ".join(args.query) or "Recommend a balanced top 5 exposure shortlist"
-    result = run(query, candidate_name=args.name, doc_mode=args.doc_mode)
+    result = run(query, candidate_name=args.name, doc_mode=args.doc_mode, router=args.router)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
