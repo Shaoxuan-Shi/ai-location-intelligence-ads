@@ -114,7 +114,7 @@ python3 src/agent_cli.py --json "Build a strict tourism top 3 shortlist"
 python3 src/agent_cli.py "Rank 52.3731 4.8922, 52.3780 4.9000 and 52.3600 4.8850 for retail"
 ```
 
-These commands work from a fresh clone without downloading the raw-data cache. They return structured evidence for a bounded agent or skill; they do not call a language model.
+These commands work from a fresh clone without downloading the raw-data cache. They return structured evidence for a bounded agent or skill; by default they do not call a language model.
 
 The CLI returns a structured `unsupported_decision` instead of a prediction for CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, or screen-visibility requests, with the documentation sections that explain the limit. Requests it cannot route return `out_of_scope` instead of a default shortlist. Built-in shortlist examples use historical training anchors, not live ZAP inventory.
 
@@ -128,11 +128,19 @@ python3 src/agent_cli.py --doc-mode rag "What is the model card's intended use?"
 
 Questions that no deterministic tool handles are answered from the documentation by Claude Haiku, with section citations. `--doc-mode full` (default) places all documentation in the prompt; `rag` retrieves the top three sections with BM25 first. Every number in an answer must appear in a cited section or the answer is withheld. Location estimates, shortlists, and model metrics never come from the language model. Without a key, the CLI behaves as before and points to the relevant documents.
 
+```bash
+python3 src/agent_cli.py --router llm "Is Damstraat busy on Saturday afternoons?"
+```
+
+`--router llm` lets Claude Haiku choose the tool instead of the fixed keyword rules. It picks a tool and options such as objective and evidence policy; coordinates and every number still come from the deterministic tools, and without a key the keyword rules answer.
+
 ### Evaluate the assistant
 
 ```bash
 make eval        # routing for CLI and dashboard; offline, deterministic
 make eval-docs   # documentation answers in full and rag mode; uses the API (a few US cents)
+make eval-router-dev       # language-model router on the development set; uses the API
+make eval-router-holdout   # held-out set, run once after the router prompt is frozen
 ```
 
 The [assistant evaluation](docs/assistant_evaluation.md) reports the method and scores, including a held-out question set that was not used to tune the rules.

@@ -108,7 +108,7 @@ Those outputs require additional data sources and cannot be inferred from the cu
 
 ### CLI routing order
 
-`src/agent_cli.py` routes each request in a fixed order, and only the last step can call a language model:
+`src/agent_cli.py` has two routers. The default regular-expression router works without an API key and routes each request in a fixed order; only its last step can call a language model:
 
 1. Unsupported decisions (price, CPM, ROI, inventory, buying, live or hourly traffic, demographics, screen visibility) return `unsupported_decision` with the documentation sections that explain the limit, chosen by BM25 without a model call.
 2. Two or more coordinates return `candidate_ranking`: up to 12 points are evaluated, filtered by the brief in the request, ordered by predicted weekly passers, and grouped into tiers. A new tier starts only when the higher estimate lies above the next candidate's prediction interval, so candidates within a tier cannot be told apart. One coordinate returns `location_evaluation`.
@@ -123,8 +123,10 @@ Those outputs require additional data sources and cannot be inferred from the cu
 
 The API key is read from `ANTHROPIC_API_KEY` in the user's shell. Without it, or when the API fails, the CLI returns `out_of_scope` with a pointer to the documents; tests and `make eval` never call the API.
 
-### Future language-model planner
+### Language-model router
 
-A language model may later replace the regular-expression intent parser for more flexible phrasing and clarification questions. The held-out evaluation shows why: new phrasings of shortlist requests and of time-specific traffic questions still miss the patterns. The planner should receive only the registered tool schemas and structured tool outputs. All numerical claims must remain grounded in deterministic tools, with user confirmation before any external or irreversible action.
+With `--router llm` (or `ZAP_ROUTER=llm`), `src/llm_router.py` asks Claude Haiku to choose one of eight tools: evaluate a coordinate, rank coordinates, evaluate a named anchor, build a shortlist, report model validation, answer from the documentation, decline an unsupported request, or mark the request out of scope. The model returns only the tool name and categorical arguments (objective, evidence policy, shortlist size, anchor name, refusal categories), each checked against a fixed list. Coordinates are read from the request text and anchor names are matched by the same code as the regular-expression router, so a name that fits several anchors still returns `ambiguous_reference`. The reply carries a `router` field naming the tool and arguments. Without an API key, or when the reply cannot be parsed or the chosen tool cannot run, the regular-expression router answers and `router.mode` is `regex_fallback`.
+
+The dashboard keeps its rule-based planner: it is a static page, and a model router there would need a server that holds the API key and limits use.
 
 The repository skill follows this boundary today: it calls `src/agent_cli.py --json`, treats the returned structure as the sole source for numerical claims, and does not copy model or shortlist logic into its instructions.

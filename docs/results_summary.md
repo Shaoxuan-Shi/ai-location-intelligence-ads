@@ -144,4 +144,4 @@ This limitation should be actively discussed in the portfolio narrative. It stre
 
 ## Assistant Evaluation
 
-The bounded assistant is evaluated separately in [assistant_evaluation.md](assistant_evaluation.md). In brief: repairing the request router removed all wrong routes on the development questions for existing features and refusals; for questions about the documentation, giving Claude Haiku 5.5 the full documentation answered 20 of 23 held-out questions, against 7 for retrieval of the top three sections (RAG), and produced no wrong documentation answer.
+The bounded assistant is evaluated separately in [assistant_evaluation.md](assistant_evaluation.md). In brief: repairing the request router removed all wrong routes on the development questions for existing features and refusals; for questions about the documentation, giving Claude Haiku 5.5 the full documentation answered 20 of 23 held-out questions, against 7 for retrieval of the top three sections (RAG), and produced no wrong documentation answer. Letting Claude Haiku 5.5 choose the tool raised correct held-out CLI replies from 39 to 53 of 54.
