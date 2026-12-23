@@ -11,14 +11,38 @@ from shortlist import build_shortlist, evidence_reasons, normalize_brief, parse_
 
 
 UNSUPPORTED_PATTERNS = {
-    "media_buying_decision": r"\b(?:buy|purchase|approve|book|proceed)\b|直接购买|购买|批准|下单|投放",
-    "price_or_cpm": r"\b(?:cpm|price|pricing|cost)\b|价格|成本|千次展示",
+    "media_buying_decision": r"\b(?:buy|purchase|approve|book)\b|直接购买|购买|批准|下单|投放",
+    "price_or_cpm": r"\b(?:cpm|price|pricing|costs?)\b|价格|成本|千次展示",
     "campaign_roi": r"\b(?:roi|return on investment|conversion|campaign lift)\b|投资回报|回报率|转化|广告效果",
-    "inventory_availability": r"\b(?:inventory|availability|available screen|vacancy)\b|库存|可售|档期|空位",
-    "live_or_hourly_traffic": r"\b(?:live|right now|real[ -]?time|hourly traffic|traffic now)\b|实时|现在人流|当前人流|小时级|每小时",
-    "audience_demographics": r"\b(?:demographic|audience profile|age group)\b|人口属性|人群画像|受众画像",
+    "inventory_availability": (
+        r"\b(?:inventory|availability|vacancy)\b"
+        r"|\bavailable (?:screen|space|slot|panel)|\b(?:screen|space|slot|panel)s? (?:is |are )?available\b"
+        r"|库存|可售|档期|空位"
+    ),
+    "live_or_hourly_traffic": (
+        r"\b(?:live|right now|real[ -]?time|hourly|per hour|every hour|daily traffic|per day|traffic now)\b"
+        r"|实时|现在人流|当前人流|小时级|每小时"
+    ),
+    "audience_demographics": (
+        r"\bdemographic|\baudience (?:profile|age|demographic|mix|composition)|\bage (?:group|profile|distribution)\b"
+        r"|\bgender\b|\bincome\b|人口属性|人群画像|受众画像"
+    ),
     "screen_visibility": r"\b(?:screen visibility|orientation|sight ?line|obstruction)\b|屏幕可见|屏幕朝向|视线|遮挡",
 }
+
+SHORTLIST_PATTERN = (
+    r"\b(?:recommend|shortlist|rank|ranking|top \d|top (?:one|two|three|four|five|six|seven|eight)"
+    r"|best (?:candidates?|sites?|locations?)|excluded|exclusions?)\b"
+)
+LOCATION_REFERENCE_PATTERN = r"\bthis (?:location|site|candidate|point|screen)\b|\bhere\b"
+MODEL_METRIC_PATTERN = r"error|accura|rmse|mape|reliab|precis|\brank|trained|how many anchors|validat"
+GENERIC_ANCHOR_TOKENS = {"direction", "neutral", "boulevard"}
+SUPPORTED_REQUESTS = [
+    "Evaluate an Amsterdam coordinate, e.g. 'Estimate 52.3731 4.8922'.",
+    "Evaluate a training anchor by name, e.g. 'Evaluate Damstraat'.",
+    "Build a campaign shortlist, e.g. 'Build a strict tourism top 3 shortlist'.",
+    "Report model-level validation, e.g. 'What is the model's overall error?'.",
+]
 
 MISSING_INPUTS = {
     "media_buying_decision": ["price and contract terms", "inventory availability", "screen-level field validation"],
@@ -69,16 +93,54 @@ def extract_lat_lon(query: str) -> tuple[float, float] | None:
 
 
 def find_anchor(query: str, anchors: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Match a full anchor name, or a distinctive word from one (e.g. 'Damstraat').
+
+    Query words must equal a name word; generic words such as 'direction' or
+    'boulevard' never select an anchor on their own.
+    """
     q = query.lower()
     exact = [anchor for anchor in anchors if str(anchor["name"]).lower() in q]
     if exact:
         return max(exact, key=lambda row: len(str(row["name"])))
-    tokens = [token for token in re.findall(r"[a-zA-Z0-9]+", q) if len(token) >= 4]
+    query_tokens = set(re.findall(r"[a-z0-9]+", q))
     for anchor in anchors:
-        name = str(anchor["name"]).lower()
-        if any(token in name for token in tokens):
+        name_tokens = {
+            token
+            for token in re.findall(r"[a-z0-9]+", str(anchor["name"]).lower())
+            if len(token) >= 5 and token not in GENERIC_ANCHOR_TOKENS
+        }
+        if name_tokens & query_tokens:
             return anchor
     return None
+
+
+def is_model_level_question(query: str) -> bool:
+    q = query.lower()
+    if not re.search(r"\bmodel\b|\bmodel's\b", q) or re.search(LOCATION_REFERENCE_PATTERN, q):
+        return False
+    return bool(re.search(MODEL_METRIC_PATTERN, q))
+
+
+def model_validation_response(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "model_validation",
+        "anchor_count": len(bundle["anchors"]),
+        "metrics": bundle.get("validationSummary", []),
+        "interpretation": (
+            "The model is useful for relative screening and ranking but is not precise enough to replace fieldwork."
+        ),
+        "boundary": "Model-level leave-one-anchor-out validation; evaluate a coordinate for location-specific evidence.",
+        "runtime": bundle.get("runtime", {}),
+    }
+
+
+def out_of_scope_response(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "out_of_scope",
+        "boundary": "This request is outside what the Amsterdam screening tools can answer; nothing was estimated.",
+        "supported_requests": SUPPORTED_REQUESTS,
+        "runtime": bundle.get("runtime", {}),
+    }
 
 
 def public_candidate(row: dict[str, Any]) -> dict[str, Any]:
@@ -173,10 +235,14 @@ def run(query: str, candidate_name: str = "CLI candidate") -> dict[str, Any]:
         return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
 
     anchor = find_anchor(query, bundle["anchors"])
-    asks_for_shortlist = bool(re.search(r"recommend|shortlist|rank|top |best candidate", query.lower()))
+    asks_for_shortlist = bool(re.search(SHORTLIST_PATTERN, query.lower()))
     if anchor and not asks_for_shortlist:
         candidate = evaluate_anchor(anchor, bundle)
         return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
+    if is_model_level_question(query):
+        return model_validation_response(bundle)
+    if not asks_for_shortlist:
+        return out_of_scope_response(bundle)
 
     candidates = [evaluate_anchor(item, bundle) for item in bundle["anchors"]]
     brief = parse_campaign_brief(query)
@@ -208,6 +274,18 @@ def print_human(result: dict[str, Any]) -> None:
         print(result["boundary"])
         print("Unsupported fields: " + ", ".join(result["unsupported_fields"]))
         print("Missing inputs: " + "; ".join(result["missing_inputs"]))
+        return
+    if result["kind"] == "model_validation":
+        print(f"Model-level validation across {result['anchor_count']} training anchors:")
+        for row in result["metrics"]:
+            print(f"- {row['metric'].replace('_', ' ')}: {row['value']} ({row['detail']})")
+        print(result["interpretation"])
+        return
+    if result["kind"] == "out_of_scope":
+        print(result["boundary"])
+        print("Supported requests:")
+        for line in result["supported_requests"]:
+            print(f"- {line}")
         return
     if result["kind"] == "location_evaluation":
         row = result["candidate"]

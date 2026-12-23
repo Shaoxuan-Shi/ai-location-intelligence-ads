@@ -38,14 +38,29 @@ def parse_campaign_brief(query: str) -> dict[str, Any]:
         evidence_policy = "strict"
     elif re.search(r"explor|relax", q):
         evidence_policy = "exploratory"
-    numeric = re.search(r"(?:top|shortlist(?: of)?|select|choose)\s+(?:a\s+)?([1-8])(?:\s|-|$)", q)
     return normalize_brief(
         {
             "objective": objective,
             "evidence_policy": evidence_policy,
-            "shortlist_size": int(numeric.group(1)) if numeric else 5,
+            "shortlist_size": parse_shortlist_size(q) or 5,
         }
     )
+
+
+NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+
+
+def parse_shortlist_size(q: str) -> int | None:
+    """Mirror the dashboard parser: 'top 3', 'shortlist of three', '3 sites', 'three-site'."""
+    numeric = re.search(r"(?:top|shortlist(?: of)?|select|choose|build(?: a)?)\s+(?:a\s+)?([1-8])(?:\s|-|$)", q) or re.search(
+        r"\b([1-8])(?:-site| site)", q
+    )
+    if numeric:
+        return int(numeric.group(1))
+    for word, value in NUMBER_WORDS.items():
+        if re.search(rf"(?:top|shortlist(?: of)?|select|choose)\s+{word}\b|\b{word}[ -]sites?\b", q):
+            return value
+    return None
 
 
 def _number(row: dict[str, Any], *keys: str, default: float = 0.0) -> float:

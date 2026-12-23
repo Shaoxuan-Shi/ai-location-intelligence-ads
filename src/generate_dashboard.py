@@ -1542,13 +1542,17 @@ def main() -> None:
         ]
       );
     }
-    function answerUnsupported(sections, q) {
+    function unsupportedCategories(q) {
       const unsupported = [];
-      if (/hour|daily|day of week|live|real.time/.test(q)) unsupported.push('hourly, daily, or live traffic');
-      if (/demographic|audience|age|income|gender/.test(q)) unsupported.push('audience demographics');
-      if (/cpm|cost|price|budget|roi|return/.test(q)) unsupported.push('media economics or ROI');
-      if (/visibility|viewability|screen|billboard|orientation/.test(q)) unsupported.push('screen visibility or orientation');
-      if (/availability|inventory|book/.test(q)) unsupported.push('inventory availability');
+      if (/\b(?:hourly|per hour|every hour|daily traffic|per day|day of (?:the )?week|live|real[ -]?time|right now)\b/.test(q)) unsupported.push('hourly, daily, or live traffic');
+      if (/\bdemographic|\baudience (?:profile|age|demographic|mix|composition)|\bage (?:group|profile|distribution)|\bgender\b|\bincome\b/.test(q)) unsupported.push('audience demographics');
+      if (/\b(?:cpm|costs?|price|pricing|budget|roi|return on investment|buy|purchase)\b/.test(q)) unsupported.push('media economics or ROI');
+      if (/\b(?:visibility|viewability|orientation|sight ?lines?|obstruct\w*)\b|\bscreen (?:direction|facing)/.test(q)) unsupported.push('screen visibility or orientation');
+      if (/\b(?:availability|inventory|vacancy|booking|book)\b|\bavailable (?:screen|space|slot|panel)|\b(?:screen|space|slot|panel)s? (?:is |are )?available\b/.test(q)) unsupported.push('inventory availability');
+      return unsupported;
+    }
+    function answerUnsupported(sections, q) {
+      const unsupported = unsupportedCategories(q);
       if (!unsupported.length) return false;
       addSection(
         sections,
@@ -1684,9 +1688,18 @@ def main() -> None:
       }
       return `${row.name} has no status under the current candidate table.`;
     }
+    function isModelLevelQuestion(q) {
+      if (!/\bmodel\b|\bmodel's\b/.test(q)) return null;
+      if (/\bthis (?:location|site|candidate|point|screen)\b|\bhere\b|\bcurrent location\b|\bselected location\b/.test(q)) return null;
+      if (/error|accura|rmse|mape|reliab|precis|\brank|trained|how many anchors|validat/.test(q)) return 'metrics';
+      return 'method';
+    }
     function planAgentRequest(question) {
       const q = question.trim().toLowerCase();
       const steps = [];
+      const modelLevel = isModelLevelQuestion(q);
+      if (modelLevel === 'metrics') return [{tool: 'explain_model_validation'}];
+      if (modelLevel === 'method') return [{tool: 'show_agent_scope', args: {method: true}}];
       const requestedBrief = parseRequestedBrief(q);
       if (/load.*sample|sample candidate|example candidate/.test(q)) steps.push({tool: 'load_sample_candidates'});
       if (/save|add (?:this|current)|remember/.test(q) && !/saved candidate/.test(q)) steps.push({tool: 'save_current_candidate'});
@@ -1798,6 +1811,19 @@ def main() -> None:
         const resolved = resolveCandidateReference(step.args?.question || '');
         if (resolved.error) return {trace: ['resolve_candidate_reference'], message: resolved.error};
         return {trace: ['resolve_candidate_reference', 'explain_model_evidence'], message: composeLocationAnswer(step.args?.question || '', resolved.candidate)};
+      }
+      if (step.tool === 'explain_model_validation') {
+        const lines = (ctx.validationSummary || []).map(row => `- ${String(row.metric).replace(/_/g, ' ')}: ${row.value} (${row.detail})`);
+        return {
+          trace: ['explain_model_validation'],
+          message: `Model-level validation across ${anchors.length} training anchors (each held-out prediction is made without training on that anchor):\n${lines.join('\n')}\n\nThe model is useful for relative screening and ranking but is not precise enough to replace fieldwork. Ask about a selected location for its own interval and evidence.`
+        };
+      }
+      if (step.args?.method) {
+        return {
+          trace: ['show_agent_scope'],
+          message: 'Methodology questions are answered in the project documentation (Methodology, Model card, and Results). In the dashboard I can save the current location, compare saved candidates, build a campaign shortlist, explain exclusions, report model-level validation, and answer evidence questions about the selected location. I cannot access inventory price, availability, demographics, screen visibility, or campaign ROI.'
+        };
       }
       return {
         trace: ['show_agent_scope'],
