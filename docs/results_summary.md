@@ -141,3 +141,7 @@ This limitation should be actively discussed in the portfolio narrative. It stre
 - Use scenario ranking only as a campaign-fit view, not as a footfall prediction.
 - Use prediction intervals and reliability evidence to decide which sites need field validation.
 - Use the custom evaluator for new candidate coordinates.
+
+## Assistant Evaluation
+
+The bounded assistant is evaluated separately in [assistant_evaluation.md](assistant_evaluation.md). In brief: repairing the request router removed all wrong routes on the development questions for existing features and refusals; for questions about the documentation, giving Claude Haiku 5.5 the full documentation answered 20 of 23 held-out questions, against 7 for retrieval of the top three sections (RAG), and produced no wrong documentation answer.

@@ -3,22 +3,62 @@ from __future__ import annotations
 import argparse
 from datetime import date
 import json
+import os
 import re
 from typing import Any
 
+from doc_qa import LLM, answer_question, related_sections
 from runtime_engine import evaluate_location, load_runtime_bundle
 from shortlist import build_shortlist, evidence_reasons, normalize_brief, parse_campaign_brief
+from shortlist import COVERAGE_LABELS, MAX_RANKED_CANDIDATES, rank_with_tiers, training_coverage
 
 
 UNSUPPORTED_PATTERNS = {
-    "media_buying_decision": r"\b(?:buy|purchase|approve|book|proceed)\b|直接购买|购买|批准|下单|投放",
-    "price_or_cpm": r"\b(?:cpm|price|pricing|cost)\b|价格|成本|千次展示",
-    "campaign_roi": r"\b(?:roi|return on investment|conversion|campaign lift)\b|投资回报|回报率|转化|广告效果",
-    "inventory_availability": r"\b(?:inventory|availability|available screen|vacancy)\b|库存|可售|档期|空位",
-    "live_or_hourly_traffic": r"\b(?:live|right now|real[ -]?time|hourly traffic|traffic now)\b|实时|现在人流|当前人流|小时级|每小时",
-    "audience_demographics": r"\b(?:demographic|audience profile|age group)\b|人口属性|人群画像|受众画像",
-    "screen_visibility": r"\b(?:screen visibility|orientation|sight ?line|obstruction)\b|屏幕可见|屏幕朝向|视线|遮挡",
+    "media_buying_decision": r"\b(?:buy|purchase|approve|book)\b",
+    "price_or_cpm": r"\b(?:cpm|price|pricing|costs?)\b",
+    "campaign_roi": r"\b(?:roi|return on investment|conversion|campaign lift)\b",
+    "inventory_availability": (
+        r"\b(?:inventory|availability|vacancy)\b"
+        r"|\bavailable (?:screen|space|slot|panel)|\b(?:screen|space|slot|panel)s? (?:is |are )?available\b"
+    ),
+    "live_or_hourly_traffic": (
+        r"\b(?:live|right now|real[ -]?time|hourly|per hour|every hour|daily traffic|per day|traffic now)\b"
+    ),
+    "audience_demographics": (
+        r"\bdemographic|\baudience (?:profile|age|demographic|mix|composition)|\bage (?:group|profile|distribution)\b"
+        r"|\bgender\b|\bincome\b"
+    ),
+    "screen_visibility": (
+        r"\b(?:screen visibility|visibility|viewability|orientation|sight ?lines?|obstruct\w*)\b"
+        r"|\bsee (?:the|this|that) (?:screen|display|billboard|panel)\b"
+        r"|\b(?:screen|display|billboard|panel) (?:be )?(?:visible|seen)\b"
+        r"|\bwhich (?:way|direction)\b.*\bfac(?:e|es|ing)\b|\b(?:screen|display) (?:direction|facing)\b"
+    ),
 }
+
+SHORTLIST_PATTERN = (
+    r"\b(?:recommend|shortlist|rank|ranking|top \d|top (?:one|two|three|four|five|six|seven|eight)"
+    r"|best (?:candidates?|sites?|locations?)|excluded|exclusions?)\b"
+)
+LOCATION_REFERENCE_PATTERN = r"\b(?:this|selected|current) (?:location|site|candidate|point|screen|estimate|prediction)\b|\bhere\b"
+MODEL_METRIC_PATTERN = r"error|accura|rmse|mape|reliab|precis|\brank|trained|how many anchors|validat"
+GENERIC_ANCHOR_TOKENS = {"direction", "neutral", "boulevard"}
+SUPPORTED_REQUESTS = [
+    "Evaluate an Amsterdam coordinate, e.g. 'Estimate 52.3731 4.8922'.",
+    "Rank up to 12 coordinates, e.g. 'Rank 52.3731 4.8922 and 52.3780 4.9000 for retail'.",
+    "Evaluate a training anchor by name, e.g. 'Evaluate Damstraat'.",
+    "Build a campaign shortlist, e.g. 'Build a strict tourism top 3 shortlist'.",
+    "Report model-level validation, e.g. 'What is the model's overall error?'.",
+    "Answer questions about method and limits from the documentation (needs ANTHROPIC_API_KEY).",
+]
+DOCUMENTATION_INDEX = [
+    "README.md: overview, key results, limits",
+    "docs/methodology.md: target, features, reliability evidence",
+    "docs/model_card.md: intended use, risks, missing decision inputs",
+    "docs/results_summary.md: model comparison, experiments, failure cases",
+    "docs/architecture.md: components, bounded agent, evidence rules",
+]
+DOC_QA_MODES = ("full", "rag")
 
 MISSING_INPUTS = {
     "media_buying_decision": ["price and contract terms", "inventory availability", "screen-level field validation"],
@@ -56,6 +96,61 @@ def unsupported_response(query: str, bundle: dict[str, Any]) -> dict[str, Any] |
             "Use a current pedestrian-count source for live or hourly traffic questions.",
         ],
         "runtime": bundle.get("runtime", {}),
+        "sources": related_sections(query, k=2),
+    }
+
+
+def extract_coordinates(query: str) -> list[tuple[float, float]]:
+    """Every distinct latitude-longitude pair near Amsterdam, in the order written."""
+    numbers = [float(item) for item in re.findall(r"-?\d+\.\d+", query)]
+    pairs: list[tuple[float, float]] = []
+    index = 0
+    while index < len(numbers) - 1:
+        lat, lon = numbers[index], numbers[index + 1]
+        if 52.0 <= lat <= 52.6 and 4.5 <= lon <= 5.3:
+            if (lat, lon) not in pairs:
+                pairs.append((lat, lon))
+            index += 2
+        else:
+            index += 1
+    return pairs
+
+
+def ranking_response(query: str, points: list[tuple[float, float]], bundle: dict[str, Any]) -> dict[str, Any]:
+    candidates, outside_area = [], []
+    for number, (lat, lon) in enumerate(points[:MAX_RANKED_CANDIDATES], start=1):
+        name = f"Point {number} ({lat:.5f}, {lon:.5f})"
+        try:
+            candidates.append(evaluate_location(lat, lon, name, bundle=bundle))
+        except ValueError:
+            outside_area.append(name)
+    brief = parse_campaign_brief(query)
+    result = rank_with_tiers(candidates, brief)
+    return {
+        "kind": "candidate_ranking",
+        "decision_status": "screening_only",
+        "boundary": (
+            "Order of predicted typical weekly passers for screening, not a media-buying recommendation. "
+            "Candidates in the same tier cannot be told apart: each estimate lies inside the next one's interval."
+        ),
+        "brief": {key: result["brief"][key] for key in ["objective", "evidence_policy"]},
+        "candidate_count": len(points),
+        "truncated": len(points) > MAX_RANKED_CANDIDATES,
+        "max_candidates": MAX_RANKED_CANDIDATES,
+        "ranked": [
+            {"rank": item["rank"], "tier": item["tier"], "candidate": public_candidate(item["candidate"])}
+            for item in result["ranked"]
+        ],
+        "excluded": [
+            {
+                "name": item["candidate"]["name"],
+                "predicted_weekly_passers": round(item["candidate"]["predicted_weekly_passers"]),
+                "reasons": item["reasons"],
+            }
+            for item in result["excluded"]
+        ],
+        "outside_supported_area": outside_area,
+        "runtime": bundle.get("runtime", {}),
     }
 
 
@@ -68,17 +163,91 @@ def extract_lat_lon(query: str) -> tuple[float, float] | None:
     return None
 
 
-def find_anchor(query: str, anchors: list[dict[str, Any]]) -> dict[str, Any] | None:
+def anchor_tokens(name: str) -> set[str]:
+    """Distinctive words of an anchor name: long words and house numbers, minus generic words."""
+    return {
+        token
+        for token in re.findall(r"[a-z0-9]+", name.lower())
+        if (len(token) >= 5 or token.isdigit()) and token not in GENERIC_ANCHOR_TOKENS
+    }
+
+
+def find_anchors(query: str, anchors: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the best-matching anchors: one for a clear reference, several if it is ambiguous.
+
+    A full name wins outright. Otherwise the anchors sharing the most distinctive
+    words with the query are returned; a house number alone never selects one.
+    """
     q = query.lower()
     exact = [anchor for anchor in anchors if str(anchor["name"]).lower() in q]
     if exact:
-        return max(exact, key=lambda row: len(str(row["name"])))
-    tokens = [token for token in re.findall(r"[a-zA-Z0-9]+", q) if len(token) >= 4]
+        return [max(exact, key=lambda row: len(str(row["name"])))]
+    query_tokens = set(re.findall(r"[a-z0-9]+", q))
+    scored = []
     for anchor in anchors:
-        name = str(anchor["name"]).lower()
-        if any(token in name for token in tokens):
-            return anchor
-    return None
+        shared = anchor_tokens(str(anchor["name"])) & query_tokens
+        if any(not token.isdigit() for token in shared):
+            scored.append((len(shared), anchor))
+    if not scored:
+        return []
+    best = max(score for score, _ in scored)
+    return [anchor for score, anchor in scored if score == best]
+
+
+def find_anchor(query: str, anchors: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The single anchor a query names, or None when there is none or the name is ambiguous."""
+    matches = find_anchors(query, anchors)
+    return matches[0] if len(matches) == 1 else None
+
+
+def is_model_level_question(query: str) -> bool:
+    q = query.lower()
+    if not re.search(r"\bmodel\b|\bmodel's\b", q) or re.search(LOCATION_REFERENCE_PATTERN, q):
+        return False
+    return bool(re.search(MODEL_METRIC_PATTERN, q))
+
+
+def model_validation_response(bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "model_validation",
+        "anchor_count": len(bundle["anchors"]),
+        "metrics": bundle.get("validationSummary", []),
+        "interpretation": (
+            "The model is useful for relative screening and ranking but is not precise enough to replace fieldwork."
+        ),
+        "boundary": "Model-level leave-one-anchor-out validation; evaluate a coordinate for location-specific evidence.",
+        "runtime": bundle.get("runtime", {}),
+    }
+
+
+def out_of_scope_response(
+    bundle: dict[str, Any], doc_result: dict[str, Any] | None = None, include_review: bool = False
+) -> dict[str, Any]:
+    """include_review adds a withheld draft for evaluation only; it never reaches the CLI output."""
+    response = {
+        "kind": "out_of_scope",
+        "boundary": "This request is outside what the Amsterdam screening tools can answer; nothing was estimated.",
+        "supported_requests": SUPPORTED_REQUESTS,
+        "documentation": DOCUMENTATION_INDEX,
+        "runtime": bundle.get("runtime", {}),
+    }
+    if doc_result is not None:
+        keys = ["mode", "reason", "detail"] + (["draft", "draft_citations", "unsupported_numbers"] if include_review else [])
+        response["doc_qa"] = {key: doc_result[key] for key in keys if key in doc_result}
+    return response
+
+
+def doc_answer_response(result: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "doc_answer",
+        "answer": result["answer"],
+        "citations": result["citations"],
+        "mode": result["mode"],
+        "model": result["model"],
+        "grounding": result["grounding"],
+        "boundary": "Answer drawn only from the cited project documentation; it contains no new location estimate.",
+        "runtime": bundle.get("runtime", {}),
+    }
 
 
 def public_candidate(row: dict[str, Any]) -> dict[str, Any]:
@@ -113,7 +282,7 @@ def public_candidate(row: dict[str, Any]) -> dict[str, Any]:
         "historical_spread_pct": round(row["comparable_anchor_variability"] * 100, 1),
         "outside_feature_count": row["outside_feature_count"],
         "feature_support_count": row["feature_support_count"],
-        "joint_feature_similarity_percentile": row["joint_feature_similarity_percentile"],
+        "training_coverage": training_coverage(row["joint_feature_similarity_percentile"]),
         "shopping_area_name": row["shopping_area_name"] or None,
         "evidence_policy_results": policy_results,
         "evidence_interpretation": (
@@ -162,21 +331,47 @@ def evaluate_anchor(anchor: dict[str, Any], bundle: dict[str, Any]) -> dict[str,
     )
 
 
-def run(query: str, candidate_name: str = "CLI candidate") -> dict[str, Any]:
+def run(
+    query: str,
+    candidate_name: str = "CLI candidate",
+    doc_mode: str | None = None,
+    llm: LLM | None = None,
+    include_review: bool = False,
+) -> dict[str, Any]:
+    """Route a request: refusals, then deterministic tools, then documentation questions."""
     bundle = load_runtime_bundle()
     unsupported = unsupported_response(query, bundle)
     if unsupported:
         return unsupported
+    points = extract_coordinates(query)
+    if len(points) >= 2:
+        return ranking_response(query, points, bundle)
     lat_lon = extract_lat_lon(query)
     if lat_lon:
         candidate = evaluate_location(lat_lon[0], lat_lon[1], candidate_name, bundle=bundle)
         return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
 
-    anchor = find_anchor(query, bundle["anchors"])
-    asks_for_shortlist = bool(re.search(r"recommend|shortlist|rank|top |best candidate", query.lower()))
+    matches = find_anchors(query, bundle["anchors"])
+    anchor = matches[0] if len(matches) == 1 else None
+    asks_for_shortlist = bool(re.search(SHORTLIST_PATTERN, query.lower()))
+    if len(matches) > 1 and not asks_for_shortlist:
+        return {
+            "kind": "ambiguous_reference",
+            "matching_anchors": [str(row["name"]) for row in matches],
+            "boundary": "The name matches more than one location; nothing was estimated. Use the full name.",
+            "runtime": bundle.get("runtime", {}),
+        }
     if anchor and not asks_for_shortlist:
         candidate = evaluate_anchor(anchor, bundle)
         return {"kind": "location_evaluation", "candidate": public_candidate(candidate)}
+    if is_model_level_question(query):
+        return model_validation_response(bundle)
+    if not asks_for_shortlist:
+        mode = doc_mode or os.environ.get("ZAP_DOC_QA_MODE", "full")
+        doc_result = answer_question(query, mode=mode, llm=llm)
+        if doc_result["status"] == "answered":
+            return doc_answer_response(doc_result, bundle)
+        return out_of_scope_response(bundle, doc_result, include_review=include_review)
 
     candidates = [evaluate_anchor(item, bundle) for item in bundle["anchors"]]
     brief = parse_campaign_brief(query)
@@ -208,6 +403,55 @@ def print_human(result: dict[str, Any]) -> None:
         print(result["boundary"])
         print("Unsupported fields: " + ", ".join(result["unsupported_fields"]))
         print("Missing inputs: " + "; ".join(result["missing_inputs"]))
+        for source in result.get("sources", []):
+            print(f"See: {source['label']}")
+        return
+    if result["kind"] == "ambiguous_reference":
+        print(result["boundary"])
+        for name in result["matching_anchors"]:
+            print(f"- {name}")
+        return
+    if result["kind"] == "doc_answer":
+        print(result["answer"])
+        print("Sources: " + "; ".join(citation["label"] for citation in result["citations"]))
+        return
+    if result["kind"] == "model_validation":
+        print(f"Model-level validation across {result['anchor_count']} training anchors:")
+        for row in result["metrics"]:
+            print(f"- {row['metric'].replace('_', ' ')}: {row['value']} ({row['detail']})")
+        print(result["interpretation"])
+        return
+    if result["kind"] == "out_of_scope":
+        print(result["boundary"])
+        print("Supported requests:")
+        for line in result["supported_requests"]:
+            print(f"- {line}")
+        reason = result.get("doc_qa", {}).get("reason")
+        if reason == "no_api_key":
+            print("Documentation answers are off: set ANTHROPIC_API_KEY to enable them.")
+        elif reason == "api_error":
+            print("Documentation answers are unavailable right now (API error).")
+        elif reason == "ungrounded":
+            print("A draft answer was withheld because it was not fully supported by the documentation.")
+        print("Documentation: " + "; ".join(result["documentation"]))
+        return
+    if result["kind"] == "candidate_ranking":
+        brief = result["brief"]
+        print(f"Ranking under the {brief['evidence_policy']} evidence policy, {brief['objective']} objective:")
+        for item in result["ranked"]:
+            row = item["candidate"]
+            print(
+                f"{item['rank']}. [tier {item['tier']}] {row['name']}: {row['predicted_weekly_passers']:,} "
+                f"({row['prediction_low']:,}-{row['prediction_high']:,}); "
+                f"feature combination {COVERAGE_LABELS[row['training_coverage']]}"
+            )
+        for item in result["excluded"]:
+            print(f"Excluded {item['name']}: " + "; ".join(item["reasons"]))
+        for name in result["outside_supported_area"]:
+            print(f"Not evaluated, outside the supported Amsterdam area: {name}")
+        if result["truncated"]:
+            print(f"Only the first {result['max_candidates']} coordinates were ranked.")
+        print(result["boundary"])
         return
     if result["kind"] == "location_evaluation":
         row = result["candidate"]
@@ -221,7 +465,7 @@ def print_human(result: dict[str, Any]) -> None:
             f"similar-anchor error {row['similar_anchor_validation_error_pct']}%; "
             f"historical spread {row['historical_spread_pct']}%; "
             f"{row['outside_feature_count']} inputs outside range; "
-            f"joint similarity p{row['joint_feature_similarity_percentile']}."
+            f"feature combination {COVERAGE_LABELS[row['training_coverage']]}."
         )
         print(row["boundary"])
         return
@@ -241,9 +485,15 @@ def main() -> None:
     parser.add_argument("query", nargs="*", help="Location question or campaign shortlist request")
     parser.add_argument("--json", action="store_true", help="Return structured JSON")
     parser.add_argument("--name", default="CLI candidate", help="Label for a coordinate evaluation")
+    parser.add_argument(
+        "--doc-mode",
+        choices=DOC_QA_MODES,
+        default=None,
+        help="Documentation questions: 'full' puts all docs in the prompt (default), 'rag' retrieves the top 3 sections",
+    )
     args = parser.parse_args()
     query = " ".join(args.query) or "Recommend a balanced top 5 exposure shortlist"
-    result = run(query, candidate_name=args.name)
+    result = run(query, candidate_name=args.name, doc_mode=args.doc_mode)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:

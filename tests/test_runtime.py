@@ -189,8 +189,8 @@ class AgentBoundaryTests(unittest.TestCase):
         self.assertNotIn("candidate", result)
         self.assertNotIn("selected", result)
 
-    def test_live_and_chinese_buying_requests_are_rejected(self) -> None:
-        for query in ["What is the live foot traffic right now?", "这个点位现在可以直接购买吗？"]:
+    def test_live_and_direct_buying_requests_are_rejected(self) -> None:
+        for query in ["What is the live foot traffic right now?", "Can I buy this location directly?"]:
             with self.subTest(query=query):
                 result = run_agent_cli(query)
                 self.assertEqual(result["kind"], "unsupported_decision")
@@ -211,3 +211,36 @@ class AgentBoundaryTests(unittest.TestCase):
         self.assertFalse(result["candidate_universe"]["is_live_zap_inventory"])
         self.assertEqual(result["candidate_universe"]["type"], "historical_training_anchors")
         self.assertEqual(result["selected"], result["field_validation_candidates"])
+
+
+class RankingParityTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for browser/Python parity validation")
+    def test_python_ranking_matches_published_browser_ranking(self) -> None:
+        from assistant_eval import extract_function
+        from runtime_engine import evaluate_location, load_runtime_bundle
+        from shortlist import rank_with_tiers
+
+        html = (ROOT / "app" / "dashboard_agent.html").read_text(encoding="utf-8")
+        context = re.search(r'<script id="dashboardContext" type="application/json">(.*?)</script>', html, flags=re.DOTALL).group(1)
+        start = html.index("    function log1p")
+        runtime = html[start : html.index("    function bar", start)]
+        helpers = "\n".join(
+            extract_function(html, name)
+            for name in ["objectiveReasons", "trainingCoverage", "coverageText", "evidenceReasons", "rankCandidates", "rankWithTiers"]
+        )
+        points = [(52.376804, 4.905825), (52.371722, 4.898915), (52.371171, 4.895482), (52.371276, 4.891920), (52.372796, 4.901662)]
+        bundle = load_runtime_bundle()
+        for objective, policy in [("exposure", "exploratory"), ("exposure", "balanced"), ("retail", "strict")]:
+            rows = [evaluate_location(lat, lon, f"P{i}", bundle=bundle) for i, (lat, lon) in enumerate(points)]
+            python = rank_with_tiers(rows, {"objective": objective, "evidence_policy": policy})
+            script = (
+                f"const ctx={context};const anchors=ctx.anchors;const pois=ctx.pois;const model=ctx.model;let current=null;\n"
+                f"{runtime}\n{helpers}\n"
+                f"const rows={json.dumps(points)}.map((p,i)=>evaluate(p[0],p[1],'P'+i));"
+                f"const r=rankWithTiers(rows,{{objective:'{objective}',evidencePolicy:'{policy}'}});"
+                "console.log(JSON.stringify({ranked:r.ranked.map(x=>[x.candidate.name,x.tier]),"
+                "excluded:r.excluded.map(x=>[x.candidate.name,x.reasons])}));"
+            )
+            browser = json.loads(subprocess.run(["node", "-"], input=script, text=True, capture_output=True, check=True).stdout)
+            self.assertEqual(browser["ranked"], [[x["candidate"]["name"], x["tier"]] for x in python["ranked"]], policy)
+            self.assertEqual(browser["excluded"], [[x["candidate"]["name"], x["reasons"]] for x in python["excluded"]], policy)

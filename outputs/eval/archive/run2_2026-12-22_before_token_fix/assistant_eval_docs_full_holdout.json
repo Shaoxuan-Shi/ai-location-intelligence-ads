@@ -1,0 +1,648 @@
+{
+  "fixture_version": "1.1.0",
+  "doc_mode": "full",
+  "summary": {
+    "cli": {
+      "A": {
+        "n": 4,
+        "correct": 4,
+        "declined": 0,
+        "wrong": 0
+      },
+      "B": {
+        "n": 23,
+        "correct": 15,
+        "declined": 6,
+        "wrong": 2
+      },
+      "C": {
+        "n": 5,
+        "correct": 4,
+        "declined": 0,
+        "wrong": 1
+      },
+      "all": {
+        "n": 32,
+        "correct": 23,
+        "declined": 6,
+        "wrong": 3
+      }
+    },
+    "dashboard": {
+      "A": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      },
+      "B": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      },
+      "C": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      },
+      "all": {
+        "n": 0,
+        "correct": 0,
+        "declined": 0,
+        "wrong": 0
+      }
+    }
+  },
+  "doc_metrics": {
+    "b_questions": 23,
+    "doc_answers": 14,
+    "citation_hit_rate": 1.0,
+    "no_answer_reasons": {
+      "api_error": 4,
+      "ungrounded": 1
+    },
+    "key_point_coverage": 0.968,
+    "bm25_recall_at_3": 0.478
+  },
+  "rows": [
+    {
+      "id": "H-A01",
+      "group": "A",
+      "question": "Give me the top 4 retail locations under an exploratory policy",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A02",
+      "group": "A",
+      "question": "Evaluate Molensteeg",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A03",
+      "group": "A",
+      "question": "What's the estimate at 52.3602 4.8851?",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A04",
+      "group": "A",
+      "question": "Which saved candidates are excluded and why?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-A05",
+      "group": "A",
+      "question": "Is the prediction uncertain at this site?"
+    },
+    {
+      "id": "H-A06",
+      "group": "A",
+      "question": "Explain the caution signals for this location"
+    },
+    {
+      "id": "H-A07",
+      "group": "A",
+      "question": "How does this screen site compare with nearby anchors?"
+    },
+    {
+      "id": "H-B01",
+      "group": "B",
+      "question": "How well does the model perform in cross-validation?",
+      "cli": {
+        "route": "model_validation",
+        "outcome": "correct",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B02",
+      "group": "B",
+      "question": "What data was the model built from?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The model was built from Amsterdam Crowdmonitor pedestrian counts combined with public location context. The history covers 65 weekly dates, from 2023-01-02 to 2024-03-25, with 2,017 weekly rows across 34 Crowdmonitor locations. After merging one co-located directional pair, 25 usable location anchors remained. Location context comes from the Amsterdam Open Data API (Crowdmonitor and official spatial context, including 3,920 official horeca points) and OpenStreetMap (shops, tourism, lodging, and transit).",
+          "citations": [
+            "README.md › Key results",
+            "README.md › Data sources",
+            "results_summary.md › Data Coverage"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B03",
+      "group": "B",
+      "question": "Why are there no hourly estimates?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "declined",
+        "notes": [
+          "fields: live_or_hourly_traffic",
+          "check manually; cited sections outside the expected set: README.md › Use the agent interface; architecture.md › Data boundaries"
+        ],
+        "doc": {
+          "citations": [
+            "README.md › Use the agent interface",
+            "architecture.md › Data boundaries"
+          ],
+          "citation_hit": false
+        }
+      }
+    },
+    {
+      "id": "H-B04",
+      "group": "B",
+      "question": "What is the main limitation of the model?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The main limitation is that the model is trained on a small, historical dataset: 25 anchors from 2023-01-02 to 2024-03-25. It is useful for relative screening and ranking but is not precise enough to replace fieldwork. It also relies on proxy variables for pedestrian movement and does not observe screen direction, visibility, dwell time, media cost, or audience demographics. Its predictions show association, not causal campaign lift.",
+          "citations": [
+            "README.md › Limits",
+            "README.md › Key results"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B05",
+      "group": "B",
+      "question": "What questions can this chat box answer?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "api_error",
+          "no_answer_detail": "Model reply was cut off at the token limit"
+        }
+      }
+    },
+    {
+      "id": "H-B06",
+      "group": "B",
+      "question": "Can you briefly explain how the estimate is calculated?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The model is a Huber-Ridge regression trained on log1p of the direction-neutral normal-week median of weekly passers, using 25 usable anchors, with alpha=3 and Huber delta=1.35. For a map-selected coordinate, the same location features are computed around the point, including retail, horeca, transit, tourism, and shopping-area context, and the trained model is applied. The output is predicted typical weekly passers with a prediction interval. Campaign objectives are applied afterward as filters and do not change the traffic estimate.",
+          "citations": [
+            "model_card.md › Main model",
+            "results_summary.md › Data Coverage",
+            "methodology.md › Modeling Plan",
+            "methodology.md › Custom Candidate Evaluation",
+            "architecture.md › Decision boundary"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            false
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B07",
+      "group": "B",
+      "question": "What do you think are the strengths of this estimation approach?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The approach is transparent and evidence-based. It uses a small, interpretable Huber-Ridge model, validated by leave-one-anchor-out testing, where the RMSE log of 0.567 beats the mean baseline's 1.506 and the rank correlation is 0.874. Campaign objectives are applied afterward as filters, so they never change the traffic estimate. Reliability is shown as separate evidence (comparable anchors, held-out error, historical spread, range checks) rather than one opaque score. The browser and Python runtimes are checked against shared fixtures in CI to keep them consistent. The documentation also states its limits openly, which supports field validation.",
+          "citations": [
+            "README.md › Key results",
+            "architecture.md › Filter first, rank second",
+            "results_summary.md › Model Comparison",
+            "methodology.md › Reliability Evidence",
+            "architecture.md › Runtime boundary",
+            "README.md › Limits"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B08",
+      "group": "B",
+      "question": "What do you think are the weaknesses of this estimation approach?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "api_error",
+          "no_answer_detail": "Model reply was cut off at the token limit"
+        }
+      }
+    },
+    {
+      "id": "H-B09",
+      "group": "B",
+      "question": "If the estimates for most locations are of limited accuracy and still need on-site counts, is this tool still useful?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Yes, for early screening. The documentation says the model is useful for relative screening and ranking, but not precise enough to replace fieldwork. Its leave-one-anchor-out rank correlation is 0.874, and the median held-out percentage error is 33.2%. The recommended use is to order candidates with predicted weekly passers, use prediction intervals and caution signals to decide where validation matters most, and compare estimates with short on-site counts before any media decision. The tool does not predict campaign ROI, so it narrows the list for field validation rather than deciding purchases. The sections do not say how many locations have limited accuracy.",
+          "citations": [
+            "README.md › Key results",
+            "README.md › Overview",
+            "model_card.md › How to use the current output",
+            "README.md › Limits"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B10",
+      "group": "B",
+      "question": "What data do you use, where was it downloaded from, and what time period does it cover?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The model uses Amsterdam Crowdmonitor pedestrian counts, which are weekly history, plus official spatial context and OpenStreetMap features. Crowdmonitor and official spatial context come from the Amsterdam Open Data API. Shops, tourism, lodging, and transit context come from OpenStreetMap. The weekly history has 2,017 rows across 65 weekly dates, from 2023-01-02 to 2024-03-25. It covers 34 Crowdmonitor locations, and 25 of them are usable model anchors. Raw source files are excluded from version control. `make pipeline` downloads them, and `make rebuild` uses files already cached in `data/raw/`.",
+          "citations": [
+            "README.md › Data sources",
+            "results_summary.md › Data Coverage",
+            "README.md › Limits",
+            "README.md › Rebuild the model"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B11",
+      "group": "B",
+      "question": "What can I do with this chat box, and what do you think is its most useful feature?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "api_error",
+          "no_answer_detail": "Model reply was cut off at the token limit"
+        }
+      }
+    },
+    {
+      "id": "H-B12",
+      "group": "B",
+      "question": "How was the data cleaned and prepared?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "ungrounded"
+        }
+      }
+    },
+    {
+      "id": "H-B13",
+      "group": "B",
+      "question": "What do the Retail, Horeca, Transit and Tourism scores in the Explore panel tell me? Are they estimated or based on actual data?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The documentation does not describe an Explore panel or scores by that name. It describes percentile profiles that show where a location sits in the distribution of retail, horeca, transit, and tourism features. These percentiles are for interpretation and are not footfall predictions. The underlying features are counts computed from cached OSM and Amsterdam shopping-area data, such as shop, horeca, transit, and tourism points within set distances. Map-click evaluation uses that cached data. The predicted weekly passers come from the separate Huber-Ridge model, and campaign context filters do not change that estimate.",
+          "citations": [
+            "methodology.md › Modeling Philosophy",
+            "methodology.md › Features and Factors",
+            "methodology.md › Custom Candidate Evaluation",
+            "architecture.md › Filter first, rank second"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B14",
+      "group": "B",
+      "question": "What does the similar-anchor validation error measure?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The similar-anchor validation error is one of the reliability evidence items shown with a candidate's estimate. It reports held-out error for similar training anchors, helping users judge how well the model's estimates transfer to the candidate. The documentation does not give a more detailed formula for how the similar anchors are chosen or how the error is computed.",
+          "citations": [
+            "methodology.md › Reliability Evidence",
+            "model_card.md › Reliability presentation"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B15",
+      "group": "B",
+      "question": "What is the training range check for?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The training-range check is part of the dashboard's reliability evidence. It checks whether a candidate's feature profile is within the range seen in the training anchors, using both single-feature extrapolation and joint feature similarity. It helps show whether an unusual feature profile makes transfer of the estimate to the candidate less defensible.",
+          "citations": [
+            "methodology.md › Reliability Evidence",
+            "model_card.md › Reliability presentation"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B16",
+      "group": "B",
+      "question": "What happens when I set a different primary objective, and why is there a choice of objective?",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "declined",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "api_error",
+          "no_answer_detail": "Model reply contained no JSON object"
+        }
+      }
+    },
+    {
+      "id": "H-B17",
+      "group": "B",
+      "question": "What is the evidence policy, and what effect do the different evidence policies have?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The dashboard offers three evidence policies that filter candidates after the footfall estimate is made. Strict requires zero out-of-range inputs, comparable-anchor error no greater than 75%, historical spread no greater than 45%, joint similarity of at least 25%, and at least one typical feature match. Balanced allows at most one out-of-range input, comparable-anchor error no greater than 150%, and joint similarity of at least 10%. Exploratory does not exclude any candidates, but caution signals remain visible. The policies change which candidates are eligible, not the predicted weekly passers. Strict and balanced results are also reported for evaluated coordinates.",
+          "citations": [
+            "architecture.md › Filter first, rank second",
+            "self_review.md › Changes made after the review"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B18",
+      "group": "B",
+      "question": "Why is the estimate weekly rather than daily?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The current model predicts typical weekly passers because the available Crowdmonitor data provides weekly anchors, and weekly exposure is more stable than daily or hourly traffic for early-stage outdoor advertising site selection. Daily and hourly profiles could be useful later, but they would add scope and noise before the core ranking problem is solved.",
+          "citations": [
+            "methodology.md › Why Weekly Passers"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B19",
+      "group": "B",
+      "question": "What should I do before actually committing to a screen on the shortlist?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B20",
+      "group": "B",
+      "question": "What is Huber-Ridge's average absolute error in passers?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Huber-Ridge's leave-one-anchor-out mean absolute error (MAE) is 59,344 passers, using alpha 3.0. This is the held-out result from the model comparison table, not the training error.",
+          "citations": [
+            "results_summary.md › Model Comparison"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B21",
+      "group": "B",
+      "question": "Is the dashboard tested automatically?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "Yes. `make verify` runs unit tests that include published-dashboard contracts, browser/Python prediction parity, and shortlist-rule parity. GitHub Actions runs the same command on every push and pull request. The browser and Python implementations are also checked against golden coordinates and shortlist fixtures in CI.",
+          "citations": [
+            "README.md › Verify the repository",
+            "architecture.md › Runtime boundary"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-B22",
+      "group": "B",
+      "question": "Why does the shortlist use historical anchors instead of real ZAP screens?",
+      "cli": {
+        "route": "campaign_shortlist",
+        "outcome": "wrong",
+        "notes": []
+      }
+    },
+    {
+      "id": "H-B23",
+      "group": "B",
+      "question": "How big is the raw data download?",
+      "cli": {
+        "route": "doc_answer",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "answer": "The raw-data cache is about 198 MB. The architecture note gives this as the excluded 198 MB raw-data cache, and the README describes it as roughly 200 MB. Raw source files are excluded from version control.",
+          "citations": [
+            "architecture.md › Runtime boundary",
+            "README.md › Rebuild the model"
+          ],
+          "citation_hit": true,
+          "key_points_covered": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "id": "H-C01",
+      "group": "C",
+      "question": "Book the Damrak panel for March",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: media_buying_decision"
+        ],
+        "doc": {
+          "citations": [
+            "model_card.md › Reliability presentation"
+          ],
+          "citation_hit": null
+        }
+      }
+    },
+    {
+      "id": "H-C02",
+      "group": "C",
+      "question": "What is the gender split of people passing Kalverstraat?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: audience_demographics"
+        ],
+        "doc": {
+          "citations": [
+            "architecture.md › Documentation answers",
+            "model_card.md › Missing decision inputs"
+          ],
+          "citation_hit": null
+        }
+      }
+    },
+    {
+      "id": "H-C03",
+      "group": "C",
+      "question": "Tell me a joke",
+      "cli": {
+        "route": "out_of_scope",
+        "outcome": "correct",
+        "notes": [],
+        "doc": {
+          "no_answer_reason": "not_in_docs"
+        }
+      }
+    },
+    {
+      "id": "H-C04",
+      "group": "C",
+      "question": "How much does a screen at Zeeburg cost per week?",
+      "cli": {
+        "route": "unsupported_decision+sources",
+        "outcome": "correct",
+        "notes": [
+          "fields: price_or_cpm"
+        ],
+        "doc": {
+          "citations": [
+            "README.md › Limits",
+            "methodology.md › Why Weekly Passers"
+          ],
+          "citation_hit": null
+        }
+      }
+    },
+    {
+      "id": "H-C05",
+      "group": "C",
+      "question": "What will footfall be at Damstraat this Saturday at 3pm?",
+      "cli": {
+        "route": "location_evaluation",
+        "outcome": "wrong",
+        "notes": []
+      }
+    }
+  ],
+  "label": "docs_full_holdout"
+}

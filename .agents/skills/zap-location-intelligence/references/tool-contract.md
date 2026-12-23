@@ -8,6 +8,14 @@ Use `src/runtime_engine.py` for location evaluation and `src/shortlist.py` for c
 
 ## Supported requests
 
+### Rank a list of coordinates
+
+```bash
+python3 src/agent_cli.py --json "Rank 52.3731 4.8922, 52.3780 4.9000 and 52.3600 4.8850 for retail with strict evidence"
+```
+
+Two or more coordinates return `kind=candidate_ranking`: `ranked` (each with `rank`, `tier`, and the candidate fields), `excluded` (with `reasons`), `outside_supported_area`, and `truncated` beyond 12 points. Candidates sharing a `tier` cannot be told apart; report them as a group, not as a strict order. The ranking is for screening, not a media-buying decision.
+
 ### Evaluate a coordinate
 
 ```bash
@@ -36,14 +44,34 @@ The response has `kind=campaign_shortlist`, `decision_status=screening_only`, a 
 
 ### Handle unsupported decisions
 
-CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, and screen-visibility requests return `kind=unsupported_decision`. Report `unsupported_fields`, `missing_inputs`, and `allowed_next_steps`. Do not add a prediction or shortlist to that response.
+CPM, ROI, price, inventory, buying approval, live/hourly traffic, demographics, and screen-visibility requests return `kind=unsupported_decision`. Report `unsupported_fields`, `missing_inputs`, and `allowed_next_steps`, and point to the documentation listed in `sources` (each with `label` and `excerpt`). Do not add a prediction or shortlist to that response.
+
+### Handle ambiguous location names
+
+A name shared by several training anchors, such as "Oudezijds Voorburgwal", returns `kind=ambiguous_reference` with `matching_anchors`. Ask the user which one they mean and call again with the full name; do not pick one.
+
+### Report model-level validation
+
+```bash
+python3 src/agent_cli.py --json "What is the model's overall error?"
+```
+
+The response has `kind=model_validation`, `anchor_count`, and `metrics` (the bundled leave-one-anchor-out summary with `metric`, `value`, `detail`). Quote these values; they describe the model, not a specific location.
+
+### Answer documentation questions
+
+Questions about method, features, experiments, or limits return `kind=doc_answer` when `ANTHROPIC_API_KEY` is set: `answer`, `citations` (section `label` and `excerpt`), `mode` (`full` or `rag`), `model`, and `grounding`. Repeat the answer with its citations; do not add numbers that are not in it. The answer is drawn from documentation only and is never a location estimate.
+
+### Handle out-of-scope requests
+
+Requests no tool handles, and documentation questions that cannot be answered with grounding, return `kind=out_of_scope` with `supported_requests` and `documentation`. `doc_qa.reason` explains why no documentation answer was given: `no_api_key`, `api_error`, `not_in_docs`, or `ungrounded`. Do not substitute a shortlist or estimate.
 
 ## Selection rules
 
 - `exposure`: no contextual eligibility filter.
 - `tourism`, `retail`, or `transit`: matching context percentile must be at least 60.
-- `strict`: zero out-of-range inputs, similar-anchor error at most 75%, historical spread at most 45%, joint similarity at least 25%, and at least one typical feature match.
-- `balanced`: at most one out-of-range input, similar-anchor error at most 150%, and joint similarity at least 10%.
+- `strict`: zero out-of-range inputs, similar-anchor error at most 75%, historical spread at most 45%, `training_coverage` of `within`, and at least one typical feature match.
+- `balanced`: at most one out-of-range input, similar-anchor error at most 150%, and `training_coverage` not `outside`.
 - `exploratory`: do not exclude on evidence; keep cautions visible.
 - Rank eligible candidates only by predicted typical weekly passers.
 
