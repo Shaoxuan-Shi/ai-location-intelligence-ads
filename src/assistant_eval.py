@@ -85,9 +85,9 @@ def doc_detail(result: dict[str, Any], item: dict[str, Any]) -> dict[str, Any] |
     return None
 
 
-def score_cli(item: dict[str, Any], doc_mode: str | None = None, llm: Any = None) -> dict[str, Any]:
+def score_cli(item: dict[str, Any], doc_mode: str | None = None, llm: Any = None, router: str = "regex") -> dict[str, Any]:
     spec = item["cli"]
-    result = agent_cli.run(item["question"], doc_mode=doc_mode, llm=llm, include_review=True)
+    result = agent_cli.run(item["question"], doc_mode=doc_mode, llm=llm, include_review=True, router=router)
     route = cli_route(result)
     notes = []
     checks_ok = True
@@ -119,6 +119,8 @@ def score_cli(item: dict[str, Any], doc_mode: str | None = None, llm: Any = None
         checks_ok = False
         notes.append("check manually; cited sections outside the expected set: " + "; ".join(detail["citations"]))
     scored = {"route": route, "outcome": classify(route, spec, checks_ok), "notes": notes}
+    if result.get("router"):
+        scored["router"] = result["router"]
     if detail:
         scored["doc"] = detail
     return scored
@@ -264,11 +266,15 @@ def evaluate(
     doc_mode: str | None = None,
     llm: Any = None,
     judge: Any = None,
+    router: str = "regex",
 ) -> dict[str, Any]:
     fixture = fixture or load_fixture()
     questions = fixture["questions"]
+    if router != "regex":
+        # The dashboard keeps its own rule-based planner; only the CLI router changes.
+        questions = [{**item, "dashboard": None} for item in questions]
     dashboard_items = [item for item in questions if item.get("dashboard")]
-    if shutil.which("node") is None:
+    if dashboard_items and shutil.which("node") is None:
         print("Node.js not found: skipping dashboard scoring; CLI and documentation scoring still run.", file=sys.stderr)
         questions = [{**item, "dashboard": None} for item in questions]
         dashboard_items = []
@@ -281,7 +287,7 @@ def evaluate(
     for item in questions:
         row = {"id": item["id"], "group": item["group"], "question": item["question"]}
         if item.get("cli"):
-            row["cli"] = score_cli(item, doc_mode=doc_mode, llm=llm)
+            row["cli"] = score_cli(item, doc_mode=doc_mode, llm=llm, router=router)
             doc = row["cli"].get("doc")
             if judge and doc and doc.get("answer") and item.get("docs", {}).get("key_points"):
                 doc["key_points_covered"] = judge_key_points(item["question"], doc["answer"], item["docs"]["key_points"], judge)
@@ -289,8 +295,13 @@ def evaluate(
             row["dashboard"] = score_dashboard(item, observed[item["id"]])
         rows.append(row)
     by_id = {item["id"]: item for item in questions}
+    fallbacks = Counter(
+        row["cli"]["router"]["reason"] for row in rows if row.get("cli", {}).get("router", {}).get("mode") == "regex_fallback"
+    )
     return {
         "fixture_version": fixture["version"],
+        "router": router,
+        "router_fallbacks": dict(fallbacks),
         "doc_mode": doc_mode or "full",
         "summary": {"cli": summarize(rows, "cli"), "dashboard": summarize(rows, "dashboard")},
         "doc_metrics": doc_metrics(rows, by_id),
@@ -343,32 +354,68 @@ def comparison_table() -> str:
     return "\n".join(lines)
 
 
+ROUTER_ROWS = [
+    ("Development", "Regex", "docs_full"),
+    ("Development", "LLM", "router_llm"),
+    ("Held-out", "Regex", "docs_full_holdout"),
+    ("Held-out", "LLM", "router_llm_holdout"),
+]
+
+
+def router_table() -> str:
+    """CLI outcomes per group for the regex and LLM routers, both with full-context documentation answers."""
+    lines = [
+        "| Set | Router | A correct / declined / wrong | B correct / declined / wrong | C correct / declined / wrong | Fallbacks |",
+        "| --- | --- | --- | --- | --- | ---: |",
+    ]
+    for set_name, router, label in ROUTER_ROWS:
+        path = OUTPUT_DIR / f"assistant_eval_{label}.json"
+        if not path.exists():
+            continue
+        report = json.loads(path.read_text(encoding="utf-8"))
+        cells = [
+            "{correct} / {declined} / {wrong}".format(**report["summary"]["cli"][group]) for group in ["A", "B", "C"]
+        ]
+        fallbacks = sum(report.get("router_fallbacks", {}).values())
+        lines.append(f"| {set_name} | {router} | " + " | ".join(cells) + f" | {fallbacks} |")
+    return "\n".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score assistant routing against the evaluation set.")
     parser.add_argument("--compare", action="store_true", help="Print and save a comparison of saved reports")
+    parser.add_argument("--compare-routers", action="store_true", help="Print and save the regex versus LLM router table")
     parser.add_argument("--label", default="current", help="Name for the saved report, e.g. prefix or baseline")
     parser.add_argument("--show", choices=["none", "failures", "all"], default="failures")
     parser.add_argument("--fixture", default=str(FIXTURE), help="Evaluation set to score")
     parser.add_argument("--html", default=str(DASHBOARD), help="Published dashboard to score")
     parser.add_argument("--doc-mode", choices=["full", "rag"], default="full", help="Documentation answer strategy")
     parser.add_argument("--judge", action="store_true", help="Grade key-point coverage with the language model (uses the API)")
+    parser.add_argument("--router", choices=list(agent_cli.ROUTERS), default="regex", help="CLI router to score")
     args = parser.parse_args()
     if args.compare:
         table = comparison_table()
         (OUTPUT_DIR / "doc_qa_comparison.md").write_text(table + "\n", encoding="utf-8")
         print(table)
         return
+    if args.compare_routers:
+        table = router_table()
+        (OUTPUT_DIR / "router_comparison.md").write_text(table + "\n", encoding="utf-8")
+        print(table)
+        return
     try:
         judge = doc_qa.anthropic_llm() if args.judge else None
     except doc_qa.DocQAError as error:
         sys.exit(f"Cannot grade documentation answers: {error}. Set ANTHROPIC_API_KEY in this shell first.")
-    report = evaluate(load_fixture(Path(args.fixture)), Path(args.html), doc_mode=args.doc_mode, judge=judge)
+    report = evaluate(load_fixture(Path(args.fixture)), Path(args.html), doc_mode=args.doc_mode, judge=judge, router=args.router)
     report["label"] = args.label
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUTPUT_DIR / f"assistant_eval_{args.label}.json"
     path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(format_summary(report))
     print("Documentation metrics (CLI, group B): " + json.dumps(report["doc_metrics"]))
+    if report["router_fallbacks"]:
+        print("Router fell back to the regex rules: " + json.dumps(report["router_fallbacks"]))
     if args.show != "none":
         for row in report["rows"]:
             for surface in ["cli", "dashboard"]:

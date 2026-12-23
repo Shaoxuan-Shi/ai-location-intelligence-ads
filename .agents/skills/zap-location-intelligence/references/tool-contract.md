@@ -66,6 +66,10 @@ Questions about method, features, experiments, or limits return `kind=doc_answer
 
 Requests no tool handles, and documentation questions that cannot be answered with grounding, return `kind=out_of_scope` with `supported_requests` and `documentation`. `doc_qa.reason` explains why no documentation answer was given: `no_api_key`, `api_error`, `not_in_docs`, or `ungrounded`. Do not substitute a shortlist or estimate.
 
+### Router choice
+
+`--router regex` (default) uses fixed keyword rules. `--router llm` lets Claude Haiku choose the tool; the reply then carries `router` with `mode` (`llm` or `regex_fallback`), `tool`, and `args`. The response kinds and fields above are the same under both routers, and every number still comes from the deterministic tools.
+
 ## Selection rules
 
 - `exposure`: no contextual eligibility filter.
