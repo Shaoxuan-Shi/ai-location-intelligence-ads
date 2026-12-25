@@ -1,8 +1,8 @@
 # Assistant evaluation
 
-This report covers three experiments on the bounded assistant (`src/agent_cli.py` and the dashboard chat box). Experiment 1 repairs the regular-expression router. Experiment 2 adds answers to questions about the project documentation and compares two ways of giving the language model that documentation: the full text, or three sections chosen by retrieval (RAG). Experiment 3 lets a language model choose the tool instead of the regular expressions. All three use the same question sets.
+This report covers four experiments on the bounded assistant (`src/agent_cli.py` and the dashboard chat box). Experiment 1 repairs the regular-expression router. Experiment 2 adds answers to questions about the project documentation and compares two ways of giving the language model that documentation: the full text, or three sections chosen by retrieval (RAG). Experiment 3 lets a language model choose the tool instead of the regular expressions. Experiment 4 does the same for the dashboard chat box through a Cloudflare Worker. All four use the same question sets.
 
-The routing repair cut wrong CLI answers from 56 to 1 on the development set and from 41 to 10 on the held-out set, mostly by declining requests it cannot route instead of returning a shortlist; on new wording, the regular-expression rules still fail often. At the size of this documentation (about 4,900 words), the full text works better. It answered 20 of 23 held-out questions against 7 for RAG, made no wrong documentation answer, and stated no number that was missing from the documentation. In 25 of 27 RAG losses, retrieval missed the section that held the answer. Letting Claude Haiku 5.5 choose the tool raised correct CLI replies on the held-out set from 39 to 53 of 54, with one wrong reply against eleven; most of the gain came from requests that name a location but ask for something the tools cannot provide.
+The routing repair cut wrong CLI answers from 56 to 1 on the development set and from 41 to 10 on the held-out set, mostly by declining requests it cannot route instead of returning a shortlist; on new wording, the regular-expression rules still fail often. At the size of this documentation (about 4,900 words), the full text works better. It answered 20 of 23 held-out questions against 7 for RAG, made no wrong documentation answer, and stated no number that was missing from the documentation. In 25 of 27 RAG losses, retrieval missed the section that held the answer. Letting Claude Haiku 5.5 choose the tool raised correct CLI replies on the held-out set from 39 to 53 of 54, with one wrong reply against eleven; most of the gain came from requests that name a location but ask for something the tools cannot provide. On the dashboard, the model router answered 55 of 58 held-out questions correctly, against 24 for the rule-based planner, mainly because it can now answer documentation questions.
 
 ## Question sets
 
@@ -16,10 +16,10 @@ Each question belongs to one group:
 
 | Set | File | A | B | C | Written by |
 | --- | --- | ---: | ---: | ---: | --- |
-| Development (v1.3.1) | `tests/fixtures/assistant_eval.json` | 27 | 47 | 13 | Claude, while building |
-| Held-out (v1.3.0) | `tests/fixtures/assistant_eval_holdout.json` | 22 | 23 | 18 | Project owner: 4 A, 13 B, 4 C; Claude: the rest. Written after the routing fixes and never used to tune them |
+| Development (v1.4.1) | `tests/fixtures/assistant_eval.json` | 27 | 47 | 13 | Claude, while building |
+| Held-out (v1.4.0) | `tests/fixtures/assistant_eval_holdout.json` | 22 | 23 | 18 | Project owner: 4 A, 13 B, 4 C; Claude: the rest. Written after the routing fixes and never used to tune them |
 
-Version 1.3.1 of the development set changes only two labels (B05, B32) to accept the same routes as their sibling questions; the regular-expression router scores the same under both versions. Each group B question lists the documentation sections that contain its answer and the key points a correct answer must state. Eight group B questions reword an earlier one, to test sensitivity to phrasing. A test fails if any group B question appears verbatim in the documentation the model reads.
+Later versions only widen labels, and rule-based scores are the same under all of them. Version 1.3.1 lets B05 and B32 accept the same CLI routes as their sibling questions. Version 1.4.0 lets the dashboard answer group B questions from the documentation, added before the dashboard model router was first scored. Version 1.4.1 aligns the dashboard labels of A22 and B32 the same way as 1.3.1. Each group B question lists the documentation sections that contain its answer and the key points a correct answer must state. Eight group B questions reword an earlier one, to test sensitivity to phrasing. A test fails if any group B question appears verbatim in the documentation the model reads.
 
 ## Scoring
 
@@ -160,6 +160,40 @@ Documentation answers kept their quality: on held-out group B questions every an
 
 Each request now makes one extra model call, and a documentation question makes two.
 
+## Experiment 4: language-model router for the dashboard
+
+### Setup
+
+| Item | Value |
+| --- | --- |
+| Service | A Cloudflare Worker (`worker/`) holds the API key. For each question it asks Claude Haiku 5.5 to choose one of 13 browser tools and, for documentation questions, returns a full-context answer that passed the citation and number checks. Drafts that fail are not sent to the browser |
+| Browser | The dashboard runs the chosen tool with its own code, so every estimate, ranking and shortlist is still computed in the page |
+| Limits | Before any model call: dashboard origin only, at most 500 characters, a Turnstile bot check, 5 questions per IP per minute and 200 per day for the whole site; a 5 USD monthly spend limit on the Anthropic workspace. On any refusal or error the chat box uses its rule-based planner |
+| Scoring | The evaluator sends the same prompt as the Worker (exported to `worker/src/assets.json`) and Python documentation answers; `tests/test_worker.py` checks that the Worker's JavaScript parses replies, checks numbers and maps tools to browser plans the same way |
+| Comparison | The dashboard's rule-based planner, scored in Experiment 1 |
+| Protocol | No prompt change after the development run; frozen at commit `309b4fc`; held-out set scored once on 25 December 2026 |
+
+The development run scored 79 of 81. Both misses were label problems rather than routing errors. B32 lacked the dashboard half of the version 1.3.1 alignment. A22 ("What changes under a strict evidence policy?") was answered from the documentation, which matches how B24 is labelled. Both labels were widened (version 1.4.1), after which the run scored 81 of 81.
+
+### Results
+
+| Set | Planner | A correct / declined / wrong | B correct / declined / wrong | C correct / declined / wrong |
+| --- | --- | --- | --- | --- |
+| Development | Rules | 20 / 1 / 0 | 3 / 36 / 8 | 13 / 0 / 0 |
+|  | Language model | 21 / 0 / 0 | 47 / 0 / 0 | 13 / 0 / 0 |
+| Held-out | Rules | 5 / 4 / 8 | 1 / 16 / 6 | 18 / 0 / 0 |
+|  | Language model | 15 / 1 / 1 | 22 / 0 / 1 | 18 / 0 / 0 |
+
+On the held-out set, 32 outcomes improved and none got worse. Twenty-one documentation questions were answered, which the rule-based planner could not do; five of these it had sent to a location or shortlist tool. Ten group A requests in new wording were now routed correctly, for example "Remove everything I saved", which the rules had treated as a save, and "Why didn't Stoofsteeg make the shortlist?", which the rules had answered with a new shortlist. Every documentation answer cited an expected section. The project owner's 20 held-out questions were correct 19 times with the model router and 6 times with the rules.
+
+| Remaining miss on the held-out set | Outcome |
+| --- | --- |
+| H-A08 asks for the place counts of a typed coordinate; the dashboard has no tool for one typed point, and the model answered for the selected location instead | Wrong |
+| H-B20 asks for the mean absolute error; the model chose the validation tool, whose output contains it, while the label accepts only a documentation answer | Wrong |
+| H-A13 asks to order all training locations; the model sent it to the documentation, which did not answer | Declined |
+
+Each question costs one model call, or two for a documentation question. The Worker itself was tested under Node with stubbed Cloudflare services; these results score its prompt and logic, not the deployed service.
+
 ## Limitations
 
 - The held-out groups A and C were mostly written by Claude (18 of 22 and 14 of 18), after the routing fixes and with knowledge of the rules. The five held-out group C questions written before the router was first frozen were routed correctly four times; the thirteen written after it, five times. Held-out scores from before the expansion were optimistic.
@@ -168,10 +202,11 @@ Each request now makes one extra model call, and a documentation question makes 
 - Claude wrote the development questions and all expected-section labels. An answer that cites a valid section missing from the label list is counted as wrong, which understates both modes.
 - The dashboard was not scored in the API runs because Node.js was not installed on the machine that ran them.
 - The repository is public, so a future model may have seen the documentation in training. This would affect both modes equally.
-- Claude wrote both the router prompt and most held-out questions in groups A and C. The prompt states that a refusal applies even when a location is named; that rule matches the order of the regular-expression router, but Claude wrote it after seeing held-out failures of that router.
+- The dashboard scores come from the evaluator's copy of the Worker's prompt and logic. Tests keep the two in step, but the live service with Turnstile and the limits was not part of the scored runs.
+- Claude wrote both the router prompts and most held-out questions in groups A and C. The prompt states that a refusal applies even when a location is named; that rule matches the order of the regular-expression router, but Claude wrote it after seeing held-out failures of that router.
 
 ## Conclusion
 
 Full context is the default for documentation answers. RAG stays available as `--doc-mode rag` for comparison only; it would become worthwhile if the corpus grew beyond what fits in a prompt, and only after its retrieval improves.
 
-The language-model router fixed the failures that keyword rules could not: new wording, and requests that name a location but ask for something unsupported. Because it chooses only a tool and fixed arguments, a routing mistake can pick the wrong tool but cannot add a number. The regular-expression router stays the default and the fallback, so the CLI works without an API key; `--router llm` turns the model router on. The dashboard still uses its own rule-based planner, which keeps it free to host; moving it to the model router needs a server that holds the API key and limits use.
+The language-model router fixed the failures that keyword rules could not: new wording, and requests that name a location but ask for something unsupported. Because it chooses only a tool and fixed arguments, a routing mistake can pick the wrong tool but cannot add a number. The regular-expression router stays the default and the fallback, so the CLI works without an API key; `--router llm` turns the model router on. On the dashboard the same approach closed most of the gap, because the chat box can now answer documentation questions. The Worker keeps the key off the page and puts four limits in front of every model call; the rule-based planner remains the fallback, so the page still works when the Worker is unavailable or a limit is reached.

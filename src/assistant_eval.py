@@ -311,6 +311,8 @@ def rescore_dashboard(report: dict[str, Any], fixture: dict[str, Any], html_path
         new = score_dashboard_route(by_id[row["id"]], old["route"], seen["boundary"], old.get("doc", {}).get("citation_hit"))
         row["dashboard"] = {**old, "outcome": new["outcome"], "notes": new["notes"]}
     report["summary"]["dashboard"] = summarize(report["rows"], "dashboard")
+    if report.get("fixture_version") != fixture["version"]:
+        report["scored_with_fixture_version"] = fixture["version"]
     return report
 
 
