@@ -1,4 +1,4 @@
 {
- "worker_url": "",
- "turnstile_site_key": ""
+ "worker_url": "https://zap-assistant.shishishaoxuan.workers.dev",
+ "turnstile_site_key": "0x4AAAAAAHEF7irh19HXG5Fh"
 }
