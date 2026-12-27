@@ -1940,8 +1940,11 @@ def main() -> None:
     const fallbackNotes = {
       rate_limited: 'too many questions in the last minute',
       daily_limit: 'the daily question limit is reached',
-      bot_check_failed: 'the bot check did not pass'
+      bot_check_failed: 'the bot check did not pass',
+      bot_check_timeout: 'the bot check was not completed'
     };
+    const CHECK_WAIT_MS = 15000;
+    const INTERACTIVE_CHECK_WAIT_MS = 120000;
     let turnstileWidget = null;
     let turnstileWaiter = null;
     function setupAssistant() {
@@ -1952,8 +1955,19 @@ def main() -> None:
           sitekey: assistantConfig.turnstile_site_key,
           execution: 'execute',
           appearance: 'interaction-only',
-          callback: token => { if (turnstileWaiter) { turnstileWaiter.resolve(token); turnstileWaiter = null; } },
-          'error-callback': () => { if (turnstileWaiter) { turnstileWaiter.reject(new Error('bot_check_failed')); turnstileWaiter = null; } return true; }
+          callback: token => settleTurnstile(waiter => waiter.resolve(token)),
+          'error-callback': () => { settleTurnstile(waiter => waiter.reject(new Error('bot_check_failed'))); return true; },
+          'timeout-callback': () => settleTurnstile(waiter => waiter.reject(new Error('bot_check_timeout'))),
+          // Turnstile wants a click: give the visitor time instead of falling back after a few seconds.
+          'before-interactive-callback': () => {
+            if (!turnstileWaiter) return;
+            clearTimeout(turnstileWaiter.timer);
+            turnstileWaiter.timer = setTimeout(() => settleTurnstile(waiter => waiter.reject(new Error('bot_check_timeout'))), INTERACTIVE_CHECK_WAIT_MS);
+            document.getElementById('answer').textContent = 'Complete the check below to use Claude, or wait and the built-in rules will answer.';
+          },
+          'after-interactive-callback': () => {
+            if (turnstileWaiter) document.getElementById('answer').textContent = 'Thinking…';
+          }
         });
       };
       const script = document.createElement('script');
@@ -1961,13 +1975,20 @@ def main() -> None:
       script.async = true;
       document.head.appendChild(script);
     }
+    function settleTurnstile(finish) {
+      const waiter = turnstileWaiter;
+      if (!waiter) return;
+      turnstileWaiter = null;
+      clearTimeout(waiter.timer);
+      finish(waiter);
+    }
     function turnstileToken() {
       if (turnstileWidget === null || typeof turnstile === 'undefined') return Promise.reject(new Error('bot_check_unavailable'));
       return new Promise((resolve, reject) => {
-        turnstileWaiter = {resolve, reject};
+        turnstileWaiter = {resolve, reject, timer: null};
+        turnstileWaiter.timer = setTimeout(() => settleTurnstile(waiter => waiter.reject(new Error('bot_check_timeout'))), CHECK_WAIT_MS);
         turnstile.reset(turnstileWidget);
         turnstile.execute(turnstileWidget);
-        setTimeout(() => { if (turnstileWaiter) { turnstileWaiter = null; reject(new Error('bot_check_timeout')); } }, 15000);
       });
     }
     async function askWorker(question) {
