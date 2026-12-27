@@ -73,7 +73,7 @@ def system_prompt(anchor_names: list[str]) -> str:
     return SYSTEM_TEMPLATE.format(anchor_count=len(anchor_names), fields=fields, anchors="; ".join(anchor_names))
 
 
-def parse_choice(text: str) -> dict[str, Any]:
+def parse_choice(text: str, tools: tuple[str, ...] = TOOLS) -> dict[str, Any]:
     match = re.search(r"\{.*\}", text, flags=re.DOTALL)
     if not match:
         raise RouterError("Router reply contained no JSON object")
@@ -82,7 +82,7 @@ def parse_choice(text: str) -> dict[str, Any]:
     except json.JSONDecodeError as error:
         raise RouterError(f"Router reply was not valid JSON: {error}") from error
     tool = str(reply.get("tool", ""))
-    if tool not in TOOLS:
+    if tool not in tools:
         raise RouterError(f"Unknown tool: {tool!r}")
     raw = reply.get("args") or {}
     if not isinstance(raw, dict):

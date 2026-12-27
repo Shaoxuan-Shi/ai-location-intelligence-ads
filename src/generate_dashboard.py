@@ -151,6 +151,17 @@ def feature_support_summary(anchors: list[dict[str, object]], artifact: dict[str
     }
 
 
+ASSISTANT_CONFIG = APP_DIR.parent / "worker" / "public_config.json"
+
+
+def assistant_config() -> dict[str, str]:
+    """Public settings for the chat box. Empty values keep the rule-based planner only."""
+    if not ASSISTANT_CONFIG.is_file():
+        return {"worker_url": "", "turnstile_site_key": ""}
+    config = read_json(ASSISTANT_CONFIG)
+    return {key: str(config.get(key, "")) for key in ["worker_url", "turnstile_site_key"]}
+
+
 def main() -> None:
     runtime_path = OUTPUT_TABLES.parent / "runtime" / "runtime_bundle.json"
     try:
@@ -591,6 +602,8 @@ def main() -> None:
               <div id="suggestions" class="suggestions" aria-label="Suggested questions"></div>
               <div class="agent-input-row"><textarea id="askInput" placeholder="Why is uncertainty wide?"></textarea><button class="primary-button" id="askBtn">Ask</button></div>
               <div id="answer" class="answer" aria-live="polite"></div>
+              <div id="turnstileBox"></div>
+              <p class="assistant-scope" id="assistantNote" hidden>Questions are sent to Anthropic's Claude, which picks the tool or answers from the project documentation; every number comes from the dashboard's own model. Do not enter personal information.</p>
             </div>
           </div>
         </aside>
@@ -617,6 +630,7 @@ def main() -> None:
     </section>
   </main>
   <script id="dashboardContext" type="application/json">__CONTEXT__</script>
+  <script id="assistantConfig" type="application/json">__ASSISTANT_CONFIG__</script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" integrity="sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js" integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin="anonymous"></script>
@@ -1778,7 +1792,9 @@ def main() -> None:
       if (step.tool === 'rank_coordinates') {
         const question = step.args?.question || '';
         const points = extractCoordinates(question);
-        const brief = {...campaignBrief(), ...parseRequestedBrief(question)};
+        const brief = step.args?.brief
+          ? {...campaignBrief(), ...step.args.brief}
+          : {...campaignBrief(), ...parseRequestedBrief(question)};
         const previousCurrent = current;
         const rows = [];
         const outsideArea = [];
@@ -1799,6 +1815,21 @@ def main() -> None:
         if (points.length > 12) lines.push('Only the first 12 coordinates were ranked.');
         lines.push('', 'Order of predicted typical weekly passers for screening, not a media-buying recommendation. Candidates in the same tier cannot be told apart: each estimate lies inside the next one\'s interval. These points were not saved to your workspace.');
         return {trace: ['extract_coordinates', 'evaluate_locations', 'rank_with_tiers'], message: lines.join('\n')};
+      }
+      if (step.tool === 'show_doc_answer') {
+        const doc = step.args?.doc || {};
+        if (doc.status !== 'answered') {
+          return {trace: ['answer_from_docs'], message: 'The project documentation does not answer this clearly, so I will not guess. See the Methodology, Model card and Results pages, or ask about the selected location.'};
+        }
+        const sources = (doc.citations || []).map(item => item.label).join('; ');
+        return {trace: ['answer_from_docs'], message: `${doc.answer}\n\nSources: ${sources}`};
+      }
+      if (step.tool === 'show_data_boundary') {
+        const labels = (step.args?.fields || []).map(field => boundaryLabels[field] || field);
+        return {
+          trace: ['show_data_boundary'],
+          message: `The current data cannot determine ${labels.join(', ')}. The model estimates typical weekly pedestrian exposure from historical anchors and location context only. Use an inventory, audience, or field-audit source for this decision.`
+        };
       }
       if (step.tool === 'save_current_candidate') {
         return {trace: ['save_current_candidate'], message: saveCurrentCandidate()};
@@ -1895,10 +1926,104 @@ def main() -> None:
         message: 'I can save the current location, load examples, rank up to 12 typed coordinates, compare saved candidates, build a campaign shortlist, explain exclusions, and answer evidence questions about the selected location. I cannot access inventory price, availability, demographics, screen visibility, or campaign ROI.'
       };
     }
-    function runAgent() {
+    const assistantConfig = JSON.parse(document.getElementById('assistantConfig').textContent);
+    const assistantEnabled = Boolean(assistantConfig.worker_url && assistantConfig.turnstile_site_key);
+    const boundaryLabels = {
+      media_buying_decision: 'media-buying decisions',
+      price_or_cpm: 'media price or CPM',
+      campaign_roi: 'campaign ROI or sales',
+      inventory_availability: 'inventory availability',
+      live_or_hourly_traffic: 'hourly, daily, or live traffic',
+      audience_demographics: 'audience demographics',
+      screen_visibility: 'screen visibility or orientation'
+    };
+    const fallbackNotes = {
+      rate_limited: 'too many questions in the last minute',
+      daily_limit: 'the daily question limit is reached',
+      bot_check_failed: 'the bot check did not pass'
+    };
+    let turnstileWidget = null;
+    let turnstileWaiter = null;
+    function setupAssistant() {
+      if (!assistantEnabled) return;
+      document.getElementById('assistantNote').hidden = false;
+      window.onTurnstileLoad = () => {
+        turnstileWidget = turnstile.render('#turnstileBox', {
+          sitekey: assistantConfig.turnstile_site_key,
+          execution: 'execute',
+          appearance: 'interaction-only',
+          callback: token => { if (turnstileWaiter) { turnstileWaiter.resolve(token); turnstileWaiter = null; } },
+          'error-callback': () => { if (turnstileWaiter) { turnstileWaiter.reject(new Error('bot_check_failed')); turnstileWaiter = null; } return true; }
+        });
+      };
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    function turnstileToken() {
+      if (turnstileWidget === null || typeof turnstile === 'undefined') return Promise.reject(new Error('bot_check_unavailable'));
+      return new Promise((resolve, reject) => {
+        turnstileWaiter = {resolve, reject};
+        turnstile.reset(turnstileWidget);
+        turnstile.execute(turnstileWidget);
+        setTimeout(() => { if (turnstileWaiter) { turnstileWaiter = null; reject(new Error('bot_check_timeout')); } }, 15000);
+      });
+    }
+    async function askWorker(question) {
+      const token = await turnstileToken();
+      const response = await fetch(`${assistantConfig.worker_url.replace(/\/$/, '')}/ask`, {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify({question, token}),
+        signal: AbortSignal.timeout(30000)
+      });
+      const body = await response.json();
+      if (!response.ok || body.fallback) throw new Error(body.reason || `status ${response.status}`);
+      return body;
+    }
+    function briefFromChoice(args) {
+      const brief = {};
+      if (args.objective) brief.objective = args.objective;
+      if (args.evidence_policy) brief.evidencePolicy = args.evidence_policy;
+      if (args.size) brief.shortlistSize = args.size;
+      return brief;
+    }
+    function planFromChoice(choice, question) {
+      const args = choice.args || {};
+      switch (choice.tool) {
+        case 'rank_coordinates': return [{tool: 'rank_coordinates', args: {question, brief: briefFromChoice(args)}}];
+        case 'build_shortlist': return [{tool: 'set_campaign_brief', args: briefFromChoice(args)}, {tool: 'build_shortlist'}];
+        case 'explain_exclusions':
+          return lastAgentRun ? [{tool: 'explain_exclusions', args: {question}}] : [{tool: 'build_shortlist'}, {tool: 'explain_exclusions', args: {question}}];
+        case 'explain_candidate_status': return [{tool: 'explain_candidate_status', args: {question}}];
+        case 'compare_saved_candidates': return [{tool: 'compare_saved_candidates'}];
+        case 'save_current_candidate': return [{tool: 'save_current_candidate'}];
+        case 'load_sample_candidates': return [{tool: 'load_sample_candidates'}];
+        case 'clear_candidate_workspace': return [{tool: 'clear_candidate_workspace'}];
+        case 'explain_current_location': return [{tool: 'explain_current_location', args: {question}}];
+        case 'model_validation': return [{tool: 'explain_model_validation'}];
+        case 'answer_from_docs': return [{tool: 'show_doc_answer', args: {doc: choice.doc}}];
+        case 'decline_unsupported': return [{tool: 'show_data_boundary', args: {fields: args.fields || []}}];
+        default: return [{tool: 'show_agent_scope'}];
+      }
+    }
+    async function runAgent() {
       if (!current) runEvaluation();
       const question = document.getElementById('askInput').value.trim();
-      const plan = planAgentRequest(question);
+      const answer = document.getElementById('answer');
+      let plan = null;
+      let fallbackReason = '';
+      if (assistantEnabled && question) {
+        answer.textContent = 'Thinking…';
+        try {
+          plan = planFromChoice(await askWorker(question), question);
+        } catch (error) {
+          fallbackReason = error.message;
+        }
+      }
+      const routedBy = plan ? 'Claude' : 'rules';
+      if (!plan) plan = planAgentRequest(question);
       const trace = ['plan_request'];
       const messages = [];
       for (const step of plan) {
@@ -1906,9 +2031,15 @@ def main() -> None:
         trace.push(...result.trace);
         if (result.message) messages.push(result.message);
       }
-      document.getElementById('answer').textContent = messages.join('\n\n');
+      if (assistantEnabled && question) {
+        const note = fallbackNotes[fallbackReason];
+        messages.push(routedBy === 'Claude'
+          ? '(Tool chosen by Claude.)'
+          : `(Tool chosen by the built-in rules${note ? ` because ${note}` : ''}.)`);
+      }
+      answer.textContent = messages.join('\n\n');
       if (current) renderSuggestions(current);
-      return {plan, trace, messages};
+      return {plan, trace, messages, routedBy};
     }
     function renderTables() {
       document.getElementById('anchorValidationNote').textContent = `Each row is tested as unseen: the model is trained on the other ${anchors.length - 1} anchors, then predicts this one. Held-out error is |observed - prediction| / observed.`;
@@ -2013,11 +2144,14 @@ def main() -> None:
     renderCandidateWorkspace();
     renderCampaignRule();
     renderTables();
+    setupAssistant();
   </script>
 </body>
 </html>
 """
-    html = html_template.replace("__CONTEXT__", html_safe_json(context))
+    html = html_template.replace("__CONTEXT__", html_safe_json(context)).replace(
+        "__ASSISTANT_CONFIG__", html_safe_json(assistant_config())
+    )
     APP_DIR.mkdir(parents=True, exist_ok=True)
     (APP_DIR / "dashboard_agent.html").write_text(html, encoding="utf-8")
     print("Generated app/dashboard_agent.html")

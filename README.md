@@ -67,6 +67,7 @@ The model is useful for relative screening and ranking but is not precise enough
 - Filter and rank candidates for four campaign objectives and three evidence policies
 - Explain shortlist status, caution signals, comparable anchors, and model drivers
 - Keep all numerical answers grounded in deterministic model artifacts
+- Answer chat questions through an optional Cloudflare Worker that lets Claude choose the tool and answer from the documentation, with the rule-based planner as fallback (`worker/README.md`)
 - Reuse the same versioned runtime through the Dashboard, JSON CLI, and repository skill
 
 ## Architecture
