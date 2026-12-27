@@ -489,6 +489,88 @@ def run_regex(
     return shortlist_response(parse_campaign_brief(query), bundle)
 
 
+def print_human(result: dict[str, Any]) -> None:
+    if result["kind"] == "unsupported_decision":
+        print(result["boundary"])
+        print("Unsupported fields: " + ", ".join(result["unsupported_fields"]))
+        print("Missing inputs: " + "; ".join(result["missing_inputs"]))
+        for source in result.get("sources", []):
+            print(f"See: {source['label']}")
+        return
+    if result["kind"] == "ambiguous_reference":
+        print(result["boundary"])
+        for name in result["matching_anchors"]:
+            print(f"- {name}")
+        return
+    if result["kind"] == "doc_answer":
+        print(result["answer"])
+        print("Sources: " + "; ".join(citation["label"] for citation in result["citations"]))
+        return
+    if result["kind"] == "model_validation":
+        print(f"Model-level validation across {result['anchor_count']} training anchors:")
+        for row in result["metrics"]:
+            print(f"- {row['metric'].replace('_', ' ')}: {row['value']} ({row['detail']})")
+        print(result["interpretation"])
+        return
+    if result["kind"] == "out_of_scope":
+        print(result["boundary"])
+        print("Supported requests:")
+        for line in result["supported_requests"]:
+            print(f"- {line}")
+        reason = result.get("doc_qa", {}).get("reason")
+        if reason == "no_api_key":
+            print("Documentation answers are off: set ANTHROPIC_API_KEY to enable them.")
+        elif reason == "api_error":
+            print("Documentation answers are unavailable right now (API error).")
+        elif reason == "ungrounded":
+            print("A draft answer was withheld because it was not fully supported by the documentation.")
+        print("Documentation: " + "; ".join(result["documentation"]))
+        return
+    if result["kind"] == "candidate_ranking":
+        brief = result["brief"]
+        print(f"Ranking under the {brief['evidence_policy']} evidence policy, {brief['objective']} objective:")
+        for item in result["ranked"]:
+            row = item["candidate"]
+            print(
+                f"{item['rank']}. [tier {item['tier']}] {row['name']}: {row['predicted_weekly_passers']:,} "
+                f"({row['prediction_low']:,}-{row['prediction_high']:,}); "
+                f"feature combination {COVERAGE_LABELS[row['training_coverage']]}"
+            )
+        for item in result["excluded"]:
+            print(f"Excluded {item['name']}: " + "; ".join(item["reasons"]))
+        for name in result["outside_supported_area"]:
+            print(f"Not evaluated, outside the supported Amsterdam area: {name}")
+        if result["truncated"]:
+            print(f"Only the first {result['max_candidates']} coordinates were ranked.")
+        print(result["boundary"])
+        return
+    if result["kind"] == "location_evaluation":
+        row = result["candidate"]
+        print(row["name"])
+        print(
+            f"Predicted typical weekly passers: {row['predicted_weekly_passers']:,} "
+            f"({row['prediction_low']:,}-{row['prediction_high']:,})"
+        )
+        print(
+            "Reliability evidence: "
+            f"similar-anchor error {row['similar_anchor_validation_error_pct']}%; "
+            f"historical spread {row['historical_spread_pct']}%; "
+            f"{row['outside_feature_count']} inputs outside range; "
+            f"feature combination {COVERAGE_LABELS[row['training_coverage']]}."
+        )
+        print(row["boundary"])
+        return
+
+    brief = result["brief"]
+    print(
+        f"{brief['evidence_policy'].title()} {brief['objective']} shortlist "
+        f"({result['eligible_count']} eligible):"
+    )
+    for index, row in enumerate(result["selected"], start=1):
+        print(f"{index}. {row['name']}: {row['predicted_weekly_passers']:,} typical weekly passers")
+    print(result["boundary"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate Amsterdam OOH candidates with the versioned runtime bundle.")
     parser.add_argument("query", nargs="*", help="Location question or campaign shortlist request")

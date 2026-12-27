@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+import os
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -127,6 +129,27 @@ class EvaluationGateTests(unittest.TestCase):
         for surface in ["cli", "dashboard"]:
             for group in ["A", "C"]:
                 self.assertEqual(report["summary"][surface][group]["wrong"], 0, f"{surface} {group}")
+
+
+class ReadableOutputTests(unittest.TestCase):
+    def test_every_reply_kind_prints_without_json(self) -> None:
+        queries = {
+            "Evaluate Damstraat": "location_evaluation",
+            "Build a strict tourism top 3 shortlist": "campaign_shortlist",
+            "Rank 52.3731 4.8922 and 52.3780 4.9000 by footfall": "candidate_ranking",
+            "Evaluate Oudezijds Voorburgwal": "ambiguous_reference",
+            "What is the CPM for Damrak?": "unsupported_decision",
+            "What is the model's overall error?": "model_validation",
+            "Tell me a joke": "out_of_scope",
+        }
+        env = {**os.environ, "ZAP_DOC_QA_OFFLINE": "1"}
+        for query, kind in queries.items():
+            with self.subTest(kind=kind):
+                done = subprocess.run(
+                    [sys.executable, str(ROOT / "src" / "agent_cli.py"), query], capture_output=True, text=True, env=env
+                )
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertTrue(done.stdout.strip())
 
 
 if __name__ == "__main__":
