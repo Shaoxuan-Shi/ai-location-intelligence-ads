@@ -55,6 +55,7 @@
     .link-button:hover { color: var(--blue-dark); }
     .button-row { display: flex; flex-wrap: wrap; gap: 10px; }
     .field { min-height: 46px; padding: 2px 12px 0; border: 1px solid var(--border); border-radius: 6px; background: #ffffff; }
+    select.field { height: 46px; padding: 2px 38px 0 12px; line-height: 1.2; appearance: none; -webkit-appearance: none; background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9' fill='none' stroke='%2314213a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5l5.5 5.5 5.5-5.5'/%3E%3C/svg%3E") no-repeat right 12px center; }
     .plaque { display: inline-block; max-width: 100%; padding: 8px 16px 5px; border-radius: 4px; background: var(--blue); color: #ffffff; overflow-wrap: anywhere; }
 
     .app-header { position: sticky; top: 0; z-index: 1000; display: flex; align-items: center; gap: 0 40px; min-height: var(--header-height); padding: 0 32px; background: var(--blue); color: #ffffff; }
@@ -79,6 +80,7 @@
     .location-form .button { justify-self: start; }
     .form-hint { align-self: center; color: var(--muted); }
     .explore-message { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; font-weight: 600; }
+    #exploreMessage { margin-top: 14px; }
     #inputMessage { margin-top: 10px; color: var(--caution); }
     #inputMessage:empty, #exploreMessage:empty { display: none; }
     .explore-result { grid-area: result; padding: 26px 40px 48px 32px; }
@@ -125,9 +127,9 @@
     .bar-row span:last-child { text-align: right; font-weight: 700; }
     .shopping-context { margin-top: 10px; }
 
-    .page { max-width: 1240px; padding: 36px 32px 56px; }
+    .page { max-width: 1600px; padding: 36px 32px 56px; }
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px 0 4px; font-size: 18px; }
-    .controls .field { padding-right: 8px; font-weight: 700; }
+    .controls .field { font-weight: 700; }
     .rule-details { margin-bottom: 26px; color: var(--muted); }
     .rule-details summary { display: inline-block; min-height: 32px; padding-top: 6px; color: var(--blue); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
     .rule-details p { max-width: 75ch; }
@@ -138,7 +140,7 @@
     .candidate-table tbody .number { font-size: 22px; font-weight: 800; }
     .candidate-table .last-shortlisted > * { border-bottom: 3px solid var(--blue); }
     .candidate-row { cursor: pointer; }
-    .candidate-row:hover > * { background: var(--paler); }
+    @media (min-width: 861px) { .candidate-row:hover > * { background: var(--paler); } }
     .site-button { max-width: 100%; padding: 6px 0 3px; border: 0; border-radius: 4px; background: none; text-align: left; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     .candidate-row.selected .site-button { padding: 6px 12px 3px; background: var(--blue); color: #ffffff; }
     .candidate-row.not-shortlisted { color: var(--muted); }
