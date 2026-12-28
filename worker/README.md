@@ -2,7 +2,11 @@
 
 A Cloudflare Worker that lets the dashboard chat box use a language model without putting an API key in the page. For each question it asks Claude Haiku which browser tool to run, and for documentation questions it returns an answer that cites its sections and passes the same number check as the CLI. The dashboard still computes every estimate, ranking and shortlist itself.
 
-If the Worker is not configured, unreachable, or over a limit, the chat box uses its built-in rule-based planner.
+## Why a Worker
+
+The dashboard is a static page, so any key placed in it would be public. The Worker keeps the key on the server and gives the model a narrow job: choose one tool from a fixed list, or answer from the documentation. It never produces an estimate, so a wrong choice can select the wrong tool but cannot change a number.
+
+The chat also has to work without it. If the Worker is not configured, unreachable, or over a limit, the chat box uses its built-in rule-based planner and says so in the reply.
 
 ## Limits
 
@@ -19,16 +23,18 @@ Checked in this order before any model call:
 
 Questions are not stored. The Durable Object keeps only today's count.
 
-## Setup
+## Configuration
 
-Done once, by the repository owner. Keys are entered only in the Cloudflare, Anthropic and GitHub websites; none is committed.
+Nothing secret is committed. `public_config.json` holds only values that every visitor's browser can see.
 
-1. **Anthropic key.** In the Anthropic Console, create a workspace for the Worker, set its monthly spend limit (5 USD), and create a key in it. Use a different key from the one in your shell.
-2. **Cloudflare API token.** In the Cloudflare dashboard, create an account API token with the **Edit Cloudflare Workers** permission, scoped to your account. Copy your account ID as well.
-3. **GitHub secrets.** In the repository's Settings → Secrets and variables → Actions, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The next push to `main` that changes `worker/` deploys the Worker (or run the "Deploy assistant Worker" workflow by hand).
-4. **Turnstile.** In Cloudflare Turnstile, add a widget for the hostname `shaoxuan-shi.github.io` in Managed mode. Its secret key goes to step 5; its site key is public.
-5. **Worker secrets.** After the first deploy, open the `zap-assistant` Worker in Cloudflare → Settings → Variables and Secrets, and add two secrets: `ANTHROPIC_API_KEY` (step 1) and `TURNSTILE_SECRET` (step 4).
-6. **Connect the dashboard.** Put the Worker URL (`https://zap-assistant.<your-subdomain>.workers.dev`) and the Turnstile site key in `worker/public_config.json`, then run `python3 src/generate_dashboard.py`.
+| Setting | Used for | Kept in |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Model calls, from a workspace used only by this Worker | Cloudflare Worker secret |
+| `TURNSTILE_SECRET` | Verifying the bot check | Cloudflare Worker secret |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Deploying the Worker | GitHub Actions secrets |
+| Worker URL and Turnstile site key | Connecting the dashboard to the Worker | `public_config.json` |
+
+A push to `main` that changes `worker/` deploys the Worker. After a change to `public_config.json`, `python3 src/generate_dashboard.py` rebuilds the page.
 
 ## Development
 
