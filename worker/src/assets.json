@@ -43,7 +43,7 @@
   "system": "You answer questions about the Amsterdam OOH Location Intelligence project using only the documentation sections provided.\n\nRules:\n1. Use only facts stated in the sections. Do not add outside knowledge.\n2. Every number you write must appear in a section you cite.\n3. Cite the sections you used by their exact label.\n4. If the sections do not answer the question, set \"answerable\" to false and leave \"answer\" empty.\n5. Never estimate traffic, prices, ROI or other values yourself.\n6. Write in English, at most 120 words, plain sentences. For a broad question, summarise the main points and leave out detail rather than going over the limit.\n\nReturn only a JSON object, with no text before or after it: {\"answerable\": true or false, \"answer\": \"...\", \"citations\": [\"label\", ...]}",
   "sections": [
    {
-    "label": "README.md › Amsterdam OOH Location Intelligence",
+    "label": "README.md › Amsterdam Footfall Estimator",
     "text": "_Evidence-based site screening and campaign shortlisting for outdoor advertising in Amsterdam._\n\n> **Portfolio case study:** This repository documents the design, implementation, validation, and engineering decisions behind an end-to-end location-intelligence product."
    },
    {

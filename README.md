@@ -1,4 +1,4 @@
-# Amsterdam OOH Location Intelligence
+# Amsterdam Footfall Estimator
 
 _Evidence-based site screening and campaign shortlisting for outdoor advertising in Amsterdam._
 
@@ -8,11 +8,15 @@ _Evidence-based site screening and campaign shortlisting for outdoor advertising
 
 ### Explore and evaluate a candidate location
 
-![Explore workspace showing the Amsterdam map, candidate exposure estimate, uncertainty interval, and reliability evidence](docs/images/dashboard-explore.png)
+![Explore page: an estimate of 498k people a week at Kalverstraat with its likely range, reliability result, and surroundings, next to a map of the street sensors](docs/images/dashboard-explore.png)
 
 ### Compare and shortlist campaign locations
 
-![Shortlist workspace comparing candidate exposure, uncertainty, eligibility, and the selected-location evidence panel](docs/images/dashboard-shortlist.png)
+![Shortlist page: five sites ranked by weekly passers with 80% intervals on one shared scale, and details of the selected site below](docs/images/dashboard-shortlist.png)
+
+### Ask about locations or the model
+
+![Ask panel open beside the shortlist: Claude explains from the project documentation why the model predicts weekly traffic](docs/images/dashboard-ask.png)
 
 ## Overview
 
