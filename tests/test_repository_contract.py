@@ -46,8 +46,11 @@ class RepositoryContractTests(unittest.TestCase):
     def test_published_dashboard_contains_product_boundaries(self) -> None:
         html = (ROOT / "app" / "dashboard_agent.html").read_text(encoding="utf-8")
         for phrase in [
-            "Reliability Evidence",
-            "Campaign shortlist",
+            "Which sites deserve a field visit first?",
+            "Is there a similar sensor site?",
+            "How far off was the model at similar sites?",
+            "Is footfall steady from week to week?",
+            "Has the model seen values like these?",
             "field validation",
             "I cannot access inventory price",
         ]:
@@ -59,14 +62,28 @@ class RepositoryContractTests(unittest.TestCase):
             'data-workspace="explore"',
             'data-workspace="shortlist"',
             'data-workspace="methodology"',
-            'id="shortlistMap"',
-            'id="detailName"',
+            'id="selectedStrip"',
+            'id="intervalAxis"',
             'class="contextual-agent"',
             'class="candidate-table"',
-            "This is a screening shortlist, not a buying recommendation.",
+            "It is not buying advice",
         ]:
             self.assertIn(contract, html)
         self.assertNotIn(".candidate-table { min-width: 760px", html)
+
+    def test_published_chat_scores_match_the_evaluation_report(self) -> None:
+        html = (ROOT / "app" / "dashboard_agent.html").read_text(encoding="utf-8")
+        for title, surface, rules, model in [
+            ("Dashboard", "dashboard", "docs_none_holdout", "dashboard_llm_holdout"),
+            ("Command line", "cli", "docs_full_holdout", "router_llm_holdout"),
+        ]:
+            scores = [
+                json.loads((ROOT / "outputs" / "eval" / f"assistant_eval_{name}.json").read_text(encoding="utf-8"))["summary"][surface]["all"]
+                for name in [rules, model]
+            ]
+            self.assertEqual(scores[0]["n"], scores[1]["n"])
+            row = f'<tr><th scope="row">{title}</th><td>{scores[0]["n"]}</td><td>{scores[0]["correct"]}</td><td>{scores[1]["correct"]}</td></tr>'
+            self.assertIn(row, html)
 
     def test_candidate_name_is_escaped_in_html_sinks(self) -> None:
         files = [
